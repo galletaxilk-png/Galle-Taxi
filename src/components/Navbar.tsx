@@ -106,6 +106,12 @@ export const Navbar: React.FC = () => {
             badge: 'Surf Bays',
             desc: 'Sand breaks, Marriott & coastal rides',
           },
+          {
+            label: 'Hiriketiya Taxi',
+            path: '/hiriketiya-taxi',
+            badge: 'Surf Bay',
+            desc: 'Horseshoe bay, Dikwella & Mattala rides',
+          },
         ];
 
   const navLinks = [
@@ -135,7 +141,8 @@ export const Navbar: React.FC = () => {
     location.pathname === '/unawatuna-taxi' ||
     location.pathname === '/hikkaduwa-taxi' ||
     location.pathname === '/bentota-taxi' ||
-    location.pathname === '/weligama-taxi';
+    location.pathname === '/weligama-taxi' ||
+    location.pathname === '/hiriketiya-taxi';
 
   const cleanWhatsApp = siteSettings.whatsappNumber.replace(/[^0-9]/g, '');
 

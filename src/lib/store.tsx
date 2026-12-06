@@ -47,7 +47,12 @@ import {
   FirebaseWebConfig,
 } from './firebase';
 import { DayTourProduct, PRIVATE_DAY_TOURS } from './toursData';
-import { TownTaxiConfig, TOWNS_DATA } from '../pages/destinations/townData';
+import {
+  TownTaxiConfig,
+  TOWNS_DATA,
+  DEFAULT_TOWNS_DATA,
+  getDefaultTownsData,
+} from '../pages/destinations/townData';
 
 export enum OperationType {
   CREATE = 'create',
@@ -173,6 +178,7 @@ interface AppContextType {
   taxiHubs: Record<string, TownTaxiConfig>;
   updateTaxiHub: (slug: string, hub: Partial<TownTaxiConfig>) => Promise<void>;
   resetTaxiHubs: () => Promise<void>;
+  syncMissingTaxiHubs: () => Promise<string[]>;
   uploadHubImage: (file: File, hubSlug?: string) => Promise<string>;
 
   // Maintenance & Cloud Diagnostics
@@ -488,13 +494,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return merged;
   });
 
-  // Southern Coast Taxi Hubs (Ahangama, Mirissa, Unawatuna, Hikkaduwa, Bentota, Weligama)
+  // Southern Coast Taxi Hubs (Ahangama, Mirissa, Unawatuna, Hikkaduwa, Bentota, Weligama, Hiriketiya)
   const [taxiHubs, setTaxiHubs] = useState<Record<string, TownTaxiConfig>>(() => {
+    const defaults = getDefaultTownsData();
     const loaded = loadStorage<Record<string, TownTaxiConfig> | null>(KEYS.TAXI_HUBS, null);
     if (loaded && typeof loaded === 'object' && Object.keys(loaded).length > 0) {
-      return loaded;
+      return { ...defaults, ...loaded };
     }
-    return isFirebaseConfigured ? {} : TOWNS_DATA;
+    return isFirebaseConfigured ? {} : defaults;
   });
   
   // Multi-Currency & Configurable Exchange Rates
@@ -1142,7 +1149,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
       else if (key === KEYS.SETTINGS) setSiteSettings((prev) => ({ ...prev, ...parsed }));
       else if (key === KEYS.TOURS && Array.isArray(parsed)) setTours(parsed);
-      else if (key === KEYS.TAXI_HUBS && typeof parsed === 'object') setTaxiHubs(parsed);
+      else if (key === KEYS.TAXI_HUBS && typeof parsed === 'object') {
+        setTaxiHubs({ ...getDefaultTownsData(), ...parsed });
+      }
       else if (key === KEYS.CURRENCIES_LIST && typeof parsed === 'object') setCurrencies(parsed);
       else if (key === KEYS.SERVICES && Array.isArray(parsed)) setServices(parsed);
       else if (key === KEYS.AREAS && Array.isArray(parsed)) setServiceAreas(parsed);
@@ -1309,22 +1318,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
         // 4. Real-time Southern Coast Taxi Hubs Sync (Routes, town fares, images, attractions)
         const hubsColRef = collection(firestoreDb, 'taxi_hubs');
-        const applyHubsSnapshot = (snap: any, allowSeed = false) => {
+        const applyHubsSnapshot = (snap: any) => {
           if (!isMounted) return;
+          const defaults = getDefaultTownsData();
           if (snap.empty) {
-            setTaxiHubs((prev) => (Object.keys(prev).length > 0 ? prev : TOWNS_DATA));
+            setTaxiHubs((prev) => (Object.keys(prev).length > 0 ? { ...defaults, ...prev } : defaults));
             markCollectionReady('hubs');
-            if (allowSeed && auth?.currentUser) {
-              Object.entries(TOWNS_DATA).forEach(([slug, hub]) => {
-                setDoc(doc(firestoreDb, 'taxi_hubs', slug), cleanFirestoreData(hub), { merge: true }).catch(() => {});
-              });
-            }
             return;
           }
           const liveHubs: Record<string, TownTaxiConfig> = {};
           snap.forEach((d: any) => {
             const hubData = d.data() as Partial<TownTaxiConfig>;
-            const baseHub = TOWNS_DATA[d.id];
+            const baseHub = defaults[d.id];
             liveHubs[d.id] = {
               ...(baseHub || {}),
               ...(hubData as TownTaxiConfig),
@@ -1334,6 +1339,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             };
             TOWNS_DATA[d.id] = liveHubs[d.id];
           });
+          // Merge any built-in default hubs not yet persisted in Firestore (e.g., hiriketiya-taxi)
+          Object.entries(defaults).forEach(([slug, baseHub]) => {
+            if (!liveHubs[slug]) {
+              liveHubs[slug] = {
+                ...baseHub,
+                heroImage: normalizeImageUrl(baseHub.heroImage),
+              };
+              TOWNS_DATA[slug] = liveHubs[slug];
+            }
+          });
           setTaxiHubs(liveHubs);
           saveStorage(KEYS.TAXI_HUBS, liveHubs);
           markCollectionReady('hubs');
@@ -1341,7 +1356,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
         getDocsFromServer(hubsColRef)
           .catch(() => getDocs(hubsColRef))
-          .then((snap) => snap && applyHubsSnapshot(snap, false))
+          .then((snap) => snap && applyHubsSnapshot(snap))
           .catch(() => {
             markCollectionReady('hubs');
           });
@@ -1349,7 +1364,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         try {
           const unsubHubs = onSnapshot(
             hubsColRef,
-            (snap) => applyHubsSnapshot(snap, true),
+            (snap) => applyHubsSnapshot(snap),
             (err) => {
               console.warn('[Firestore TaxiHubs Warning]:', err);
               markCollectionReady('hubs');
@@ -2891,14 +2906,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     recordAudit('CURRENCIES_RESET', 'ALL', 'Reset all exchange rates to standard reference values');
   };
 
-  // Southern Coast Taxi Hubs Update & Persistence
+  // Southern Coast Taxi Hubs Update & Persistence (Firestore "(default)" taxi_hubs collection)
   const updateTaxiHub = async (slug: string, hubUpdates: Partial<TownTaxiConfig>) => {
-    const current = taxiHubs[slug] || TOWNS_DATA[slug];
+    const current = taxiHubs[slug] || DEFAULT_TOWNS_DATA[slug] || TOWNS_DATA[slug];
     if (!current) return;
 
     const merged: TownTaxiConfig = {
       ...current,
       ...hubUpdates,
+      id: hubUpdates.id || current.id || slug.replace(/-taxi$/, ''),
+      slug,
+      heroImage: normalizeImageUrl(
+        hubUpdates.heroImage !== undefined ? hubUpdates.heroImage : current.heroImage
+      ),
       popularRoutes: hubUpdates.popularRoutes !== undefined ? hubUpdates.popularRoutes : current.popularRoutes,
       attractions: hubUpdates.attractions !== undefined ? hubUpdates.attractions : current.attractions,
       faqs: hubUpdates.faqs !== undefined ? hubUpdates.faqs : current.faqs,
@@ -2906,6 +2926,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
 
     const nextHubs = {
+      ...getDefaultTownsData(),
       ...taxiHubs,
       [slug]: merged,
     };
@@ -2924,35 +2945,86 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       try {
         const { doc, setDoc } = await import('firebase/firestore');
         await setDoc(doc(firestoreDb, 'taxi_hubs', slug), cleanFirestoreData(merged), { merge: true });
-        console.info(`[Galle Taxi] Taxi Hub "${merged.townName}" saved to Cloud Firestore.`);
+        console.info(`[Galle Taxi] Taxi Hub "${merged.townName}" saved to Cloud Firestore (default)/taxi_hubs/${slug}.`);
       } catch (e) {
         console.error('Taxi Hub write error in Firestore:', e);
+        throw e;
       }
     }
 
     recordAudit('TAXI_HUB_UPDATED', slug, `Updated details & rates for ${merged.townName}`);
   };
 
+  /**
+   * Non-destructively ensures any newly added built-in Southern Coast hubs (e.g., hiriketiya-taxi)
+   * exist as documents in Firestore "(default)" taxi_hubs without overwriting existing hub docs,
+   * siteSettings, or fareRules.
+   */
+  const syncMissingTaxiHubs = async (): Promise<string[]> => {
+    const defaults = getDefaultTownsData();
+    const firestoreDb = db;
+    if (!isFirebaseConfigured || !firestoreDb) return [];
+
+    try {
+      const { collection, doc, getDocs, setDoc } = await import('firebase/firestore');
+      const snap = await getDocs(collection(firestoreDb, 'taxi_hubs'));
+      const existingIds = new Set<string>();
+      snap.forEach((d) => existingIds.add(d.id));
+
+      const missingEntries = Object.entries(defaults).filter(([slug]) => !existingIds.has(slug));
+      if (missingEntries.length === 0) return [];
+
+      await Promise.all(
+        missingEntries.map(([slug, hub]) =>
+          setDoc(
+            doc(firestoreDb, 'taxi_hubs', slug),
+            cleanFirestoreData({
+              ...hub,
+              slug,
+              heroImage: normalizeImageUrl(hub.heroImage),
+            }),
+            { merge: true }
+          )
+        )
+      );
+
+      const syncedSlugs = missingEntries.map(([slug]) => slug);
+      console.info(
+        `[Galle Taxi] Synced missing default hub(s) to Firestore (default)/taxi_hubs: ${syncedSlugs.join(', ')}`
+      );
+      return syncedSlugs;
+    } catch (e) {
+      console.warn('[Galle Taxi] Missing hub sync notice:', e);
+      return [];
+    }
+  };
+
   const resetTaxiHubs = async () => {
-    setTaxiHubs(TOWNS_DATA);
-    saveStorage(KEYS.TAXI_HUBS, TOWNS_DATA);
-    broadcastLiveSync(KEYS.TAXI_HUBS, TOWNS_DATA);
+    const defaults = getDefaultTownsData();
+    Object.entries(defaults).forEach(([slug, hub]) => {
+      TOWNS_DATA[slug] = hub;
+    });
+    setTaxiHubs(defaults);
+    saveStorage(KEYS.TAXI_HUBS, defaults);
+    broadcastLiveSync(KEYS.TAXI_HUBS, defaults);
 
     const firestoreDb = db;
     if (isFirebaseConfigured && firestoreDb) {
       try {
         const { doc, setDoc } = await import('firebase/firestore');
         await Promise.all(
-          Object.entries(TOWNS_DATA).map(([slug, hub]) =>
+          Object.entries(defaults).map(([slug, hub]) =>
             setDoc(doc(firestoreDb, 'taxi_hubs', slug), cleanFirestoreData(hub), { merge: true })
           )
         );
+        console.info('[Galle Taxi] All 7 default Southern Coast Taxi Hubs restored in Firestore (default)/taxi_hubs.');
       } catch (e) {
         console.warn('Reset taxi hubs error in Firestore:', e);
+        throw e;
       }
     }
 
-    recordAudit('TAXI_HUBS_RESET', 'all', 'Reset all Southern Coast Taxi Hubs to default content');
+    recordAudit('TAXI_HUBS_RESET', 'all', 'Reset all Southern Coast Taxi Hubs (including Hiriketiya) to default content');
   };
 
   const saveWebConfig = async (config: FirebaseWebConfig) => {
@@ -3025,6 +3097,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       taxiHubs,
       updateTaxiHub,
       resetTaxiHubs,
+      syncMissingTaxiHubs,
       uploadHubImage,
       refreshBookingsAndDrivers,
       resetToSampleData,

@@ -160,6 +160,26 @@ const HUB_SEO_DETAILS: Record<
     serviceType: 'Private Coastal Beach Taxi and Airport Transfer Service',
     areaServed: ['Hikkaduwa', 'Narigama', 'Dodanduwa', 'Ambalangoda', 'Bentota', 'Galle', 'Colombo Airport (CMB)'],
   },
+  'hiriketiya-taxi': {
+    title: 'Hiriketiya Taxi Service | Private Airport Transfers & Surf Cabs – Galle Taxi',
+    description:
+      'Book reliable 24/7 private taxis in Hiriketiya & Dikwella. Fixed-rate airport transfers to CMB & Mattala, surf board friendly vans, and coastal rides to Weligama, Mirissa & Galle.',
+    keywords:
+      'Hiriketiya taxi, Hiriketiya airport transfer, Hiriketiya to CMB airport taxi, Dikwella taxi service, Hiriketiya surf cab, Galle Taxi',
+    serviceName: 'Hiriketiya Taxi Service - Galle Taxi',
+    serviceType: 'Private Surf Coast Taxi and Airport Transfer Service',
+    areaServed: [
+      'Hiriketiya, Dikwella, Southern Province, Sri Lanka',
+      'Hiriketiya',
+      'Dikwella',
+      'Tangalle',
+      'Weligama',
+      'Mirissa',
+      'Galle',
+      'Colombo Airport (CMB)',
+      'Mattala Airport (HRI)',
+    ],
+  },
 };
 
 export const STATIC_ROUTE_SEO: Record<string, RouteSeoEntry> = {
@@ -558,7 +578,11 @@ export function resolveRouteSeo(rawPathname: string, options: ResolveSeoOptions 
             closes: '23:59',
           },
         ],
-        areaServed: (hubMeta?.areaServed || [matchedTown.townName, 'Galle', 'Colombo Airport (CMB)']).map((name) => ({
+        areaServed: (
+          options.customAreaServed && options.customAreaServed.length > 0
+            ? options.customAreaServed
+            : hubMeta?.areaServed || [matchedTown.townName, 'Galle', 'Colombo Airport (CMB)']
+        ).map((name) => ({
           '@type': 'AdministrativeArea',
           name,
         })),

@@ -14,12 +14,13 @@ export const Footer: React.FC = () => {
     'hikkaduwa-taxi',
     'bentota-taxi',
     'weligama-taxi',
+    'hiriketiya-taxi',
   ];
 
   const liveHubLinks = Object.values(taxiHubs || {})
     .sort((a, b) => {
-      const aIdx = CORE_HUB_ORDER.indexOf(a.id || a.slug);
-      const bIdx = CORE_HUB_ORDER.indexOf(b.id || b.slug);
+      const aIdx = CORE_HUB_ORDER.indexOf(a.slug) !== -1 ? CORE_HUB_ORDER.indexOf(a.slug) : CORE_HUB_ORDER.indexOf(a.id);
+      const bIdx = CORE_HUB_ORDER.indexOf(b.slug) !== -1 ? CORE_HUB_ORDER.indexOf(b.slug) : CORE_HUB_ORDER.indexOf(b.id);
       if (aIdx !== -1 && bIdx !== -1) return aIdx - bIdx;
       if (aIdx !== -1) return -1;
       if (bIdx !== -1) return 1;
@@ -40,6 +41,7 @@ export const Footer: React.FC = () => {
           { name: 'Hikkaduwa Taxi', path: '/hikkaduwa-taxi' },
           { name: 'Bentota Taxi', path: '/bentota-taxi' },
           { name: 'Weligama Taxi', path: '/weligama-taxi' },
+          { name: 'Hiriketiya Taxi', path: '/hiriketiya-taxi' },
         ];
 
   return (

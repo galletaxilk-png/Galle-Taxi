@@ -23,6 +23,7 @@ import { UnawatunaTaxiPage } from './pages/destinations/UnawatunaTaxiPage';
 import { HikkaduwaTaxiPage } from './pages/destinations/HikkaduwaTaxiPage';
 import { BentotaTaxiPage } from './pages/destinations/BentotaTaxiPage';
 import { WeligamaTaxiPage } from './pages/destinations/WeligamaTaxiPage';
+import { HiriketiyaTaxiPage } from './pages/destinations/HiriketiyaTaxiPage';
 import { TourDetailPage } from './pages/TourDetailPage';
 import { VehiclesPage } from './pages/VehiclesPage';
 import { AboutPage } from './pages/AboutPage';
@@ -125,6 +126,7 @@ export default function App() {
               <Route path="/hikkaduwa-taxi" element={<HikkaduwaTaxiPage />} />
               <Route path="/bentota-taxi" element={<BentotaTaxiPage />} />
               <Route path="/weligama-taxi" element={<WeligamaTaxiPage />} />
+              <Route path="/hiriketiya-taxi" element={<HiriketiyaTaxiPage />} />
               <Route path="/tours/:slug" element={<TourDetailPage />} />
               <Route path="/vehicles" element={<VehiclesPage />} />
               <Route path="/about" element={<AboutPage />} />

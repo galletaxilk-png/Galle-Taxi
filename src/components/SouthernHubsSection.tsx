@@ -104,6 +104,20 @@ export const SOUTHERN_HUBS: SouthernHubItem[] = [
     features: ['Surf Camp Shuttles', 'Marriott Resort Transfers', 'Board Storage Friendly'],
     image: '/assets/aistudio/Down_South_Season_Coastal_Adventures.webp',
   },
+  {
+    id: 'hiriketiya',
+    name: 'Hiriketiya Taxi',
+    slug: 'hiriketiya-taxi',
+    badge: 'Horseshoe Surf Bay',
+    tagline: 'Iconic horseshoe surf bay, Dikwella coastal villas, Mattala & CMB airport transfers.',
+    distGalle: '65 km (1h 20m)',
+    distAirport: '212 km (2h 45m)',
+    popularTrip: 'Hiriketiya → Colombo Airport (CMB)',
+    sedanLkr: 26500,
+    vanLkr: 31500,
+    features: ['Surfboard-Friendly Vans', 'CMB & Mattala Airport Drops', 'Dikwella & Tangalle Rides'],
+    image: '/assets/aistudio/Sunset_Beach_Road_Trip_with_Surfboard_19548307.webp',
+  },
 ];
 
 export const SouthernHubsSection: React.FC = () => {
@@ -116,11 +130,12 @@ export const SouthernHubsSection: React.FC = () => {
     'hikkaduwa-taxi',
     'bentota-taxi',
     'weligama-taxi',
+    'hiriketiya-taxi',
   ];
 
   const liveHubList = Object.values(taxiHubs || {}).sort((a, b) => {
-    const aIdx = CORE_HUB_ORDER.indexOf(a.id || a.slug);
-    const bIdx = CORE_HUB_ORDER.indexOf(b.id || b.slug);
+    const aIdx = CORE_HUB_ORDER.indexOf(a.slug) !== -1 ? CORE_HUB_ORDER.indexOf(a.slug) : CORE_HUB_ORDER.indexOf(a.id);
+    const bIdx = CORE_HUB_ORDER.indexOf(b.slug) !== -1 ? CORE_HUB_ORDER.indexOf(b.slug) : CORE_HUB_ORDER.indexOf(b.id);
     if (aIdx !== -1 && bIdx !== -1) return aIdx - bIdx;
     if (aIdx !== -1) return -1;
     if (bIdx !== -1) return 1;

@@ -770,4 +770,169 @@ export const TOWNS_DATA: Record<string, TownTaxiConfig> = {
       },
     ],
   },
+
+  'hiriketiya-taxi': {
+    id: 'hiriketiya',
+    slug: 'hiriketiya-taxi',
+    townName: 'Hiriketiya',
+    pageTitle: 'Hiriketiya Taxi Service | Private Airport Transfers & Surf Cabs – Galle Taxi',
+    heroHeadline: 'Reliable Private Taxi in',
+    heroHighlight: 'Hiriketiya & Dikwella',
+    badge: 'Horseshoe Surf Bay Hub',
+    tagline:
+      'Fixed-rate 24/7 airport transfers to Colombo (CMB) & Mattala (HRI), surfboard-friendly KDH vans, boutique beach villa pickups, and private coastal rides to Dikwella, Tangalle, Weligama, Mirissa & Galle.',
+    heroImage: '/assets/aistudio/Sunset_Beach_Road_Trip_with_Surfboard_19548307.webp',
+    aboutTitle: 'Why Travelers Choose Galle Taxi for Hiriketiya & Dikwella Rides',
+    aboutText: [
+      'Hiriketiya Bay—affectionately known as "Hiri"—is Sri Lanka’s iconic horseshoe surf bay tucked beside Dikwella. Framed by coconut palms, boutique surf villas, yoga shalas, and oceanfront cafes around Pehembiya and Dikwella Beach, exploring the deep south is effortless with a private air-conditioned chauffeur on call.',
+      'Galle Taxi provides 24/7 direct airport transfers between Hiriketiya and Colombo Bandaranaike International Airport (CMB) via the Southern Expressway (E01) Beliatta interchange, as well as rapid connections to Mattala Rajapaksa International Airport (HRI). All highway tolls, fuel, and luggage assistance are included upfront.',
+      'Whether you need a surfboard-friendly KDH van from your beach villa, a quick coastal taxi to Dikwella or Tangalle, a surf-check transfer to Weligama and Mirissa, or a heritage day trip to Galle Dutch Fort, our licensed English-speaking drivers arrive right at your door.',
+    ],
+    distanceToAirport: '212 km · Approx. 2h 45m via E01 Expressway',
+    distanceToGalle: '65 km · Approx. 1h 20m via E01 / A2 Road',
+    defaultPickup: 'Hiriketiya Beach',
+    defaultDestination: 'Bandaranaike International Airport (CMB)',
+    popularRoutes: [
+      {
+        from: 'Hiriketiya Beach',
+        to: 'Colombo Airport (CMB)',
+        distanceKm: 212,
+        duration: '2h 45m',
+        sedanLkr: 26500,
+        vanLkr: 31500,
+        suvLkr: 37500,
+        highlight: 'Direct E01 Southern Expressway via Beliatta exit, all tolls included & flight tracking',
+      },
+      {
+        from: 'Hiriketiya Beach',
+        to: 'Mattala Airport (HRI)',
+        distanceKm: 88,
+        duration: '1h 25m',
+        sedanLkr: 15500,
+        vanLkr: 19000,
+        suvLkr: 23500,
+        highlight: 'Fast southern highway transfer to Mattala Rajapaksa International Airport',
+      },
+      {
+        from: 'Hiriketiya',
+        to: 'Dikwella & Tangalle Beach',
+        distanceKm: 18,
+        duration: '25 mins',
+        sedanLkr: 4800,
+        vanLkr: 6200,
+        suvLkr: 7800,
+        highlight: 'Dikwella town, Silent Beach, Goyambokka & Tangalle beachfront resorts',
+      },
+      {
+        from: 'Hiriketiya',
+        to: 'Mirissa Beach & Harbour',
+        distanceKm: 32,
+        duration: '45 mins',
+        sedanLkr: 8200,
+        vanLkr: 10500,
+        suvLkr: 13200,
+        highlight: 'Whale watching departures, Coconut Tree Hill, Secret Beach & dinner rides',
+      },
+      {
+        from: 'Hiriketiya',
+        to: 'Weligama Bay Surf Beach',
+        distanceKm: 38,
+        duration: '50 mins',
+        sedanLkr: 9800,
+        vanLkr: 12500,
+        suvLkr: 15500,
+        highlight: 'Surf camp transfers, Weligama Bay Marriott & surfboard-friendly AC vans',
+      },
+      {
+        from: 'Hiriketiya',
+        to: 'Galle Dutch Fort',
+        distanceKm: 65,
+        duration: '1h 20m',
+        sedanLkr: 14500,
+        vanLkr: 18000,
+        suvLkr: 22000,
+        highlight: 'UNESCO heritage fort ramparts, boutique shopping & coastal sightseeing',
+      },
+      {
+        from: 'Hiriketiya',
+        to: 'Yala / Udawalawe Safari',
+        distanceKm: 115,
+        duration: '2h 05m',
+        sedanLkr: 22000,
+        vanLkr: 27000,
+        suvLkr: 33000,
+        highlight: 'Early morning safari lodge transfers to Yala National Park or Udawalawe',
+      },
+    ],
+    attractions: [
+      {
+        name: 'Hiriketiya Horseshoe Surf Bay',
+        category: 'Surf & Beach Culture',
+        description:
+          'Year-round sheltered crescent bay with gentle whitewater for beginners and clean left-hand reef breaks, ringed by lively cafes and yoga studios.',
+      },
+      {
+        name: 'Dikwella & Pehembiya Beach',
+        category: 'Lagoon & Boutique Villas',
+        description:
+          'Long, tranquil palm-lined golden shoreline just minutes west of Hiriketiya, ideal for sunset swims and quiet oceanfront stays.',
+      },
+      {
+        name: 'Hummanaya Blow Hole',
+        category: 'Natural Wonder',
+        description:
+          'Sri Lanka’s famous coastal sea-spray geyser in Kudawella, shooting ocean plumes high above the rocky cliffs during monsoon swells.',
+      },
+      {
+        name: 'Wewurukannala Vihara Temple',
+        category: 'Cultural Landmark',
+        description:
+          'Historic Dikwella Buddhist sanctuary renowned for its towering 50-meter seated Buddha statue and vivid mural galleries.',
+      },
+    ],
+    faqs: [
+      {
+        question: 'How long does a taxi take from Hiriketiya to Colombo Airport (CMB) or Mattala (HRI)?',
+        answer:
+          'Using the Southern Expressway (E01) from the Beliatta interchange, Hiriketiya to Colombo Airport (CMB) takes approximately 2 hours 45 minutes. Transfers to Mattala Rajapaksa International Airport (HRI) take around 1 hour 25 minutes. All expressway tolls are included.',
+      },
+      {
+        question: 'Can your Hiriketiya taxis carry surfboards and longboards?',
+        answer:
+          'Yes! Our Toyota KDH Flat Roof and High Roof vans easily fit multiple shortboards, mid-lengths, and 9ft+ longboards alongside suitcases, and we also offer sedans and SUVs with surfboard racks on request.',
+      },
+      {
+        question: 'Do you pick up directly from Hiriketiya beach villas and boutique hotels?',
+        answer:
+          'Yes, our drivers navigate all Hiriketiya, Pehembiya, and Dikwella lanes for 24/7 door-to-door pickups from villas, surf camps, and boutique resorts—including early morning airport departures and coastal rides to Tangalle, Mirissa, and Weligama.',
+      },
+    ],
+  },
 };
+
+export const CORE_TAXI_HUB_ORDER: readonly string[] = [
+  'ahangama-taxi',
+  'mirissa-taxi',
+  'unawatuna-taxi',
+  'hikkaduwa-taxi',
+  'bentota-taxi',
+  'weligama-taxi',
+  'hiriketiya-taxi',
+];
+
+/**
+ * Immutable factory-default snapshot of all Southern Coast Taxi Hubs (including Hiriketiya Taxi).
+ * Never mutated at runtime so "Reset Defaults" and missing-hub Firestore syncing always restore
+ * clean default rates, routes, sights, FAQs, and media URLs.
+ */
+export const DEFAULT_TOWNS_DATA: Readonly<Record<string, TownTaxiConfig>> = JSON.parse(
+  JSON.stringify(TOWNS_DATA)
+);
+
+/**
+ * Returns a fresh deep clone of the factory-default Southern Coast Taxi Hubs map.
+ */
+export function getDefaultTownsData(): Record<string, TownTaxiConfig> {
+  return JSON.parse(JSON.stringify(DEFAULT_TOWNS_DATA));
+}
+

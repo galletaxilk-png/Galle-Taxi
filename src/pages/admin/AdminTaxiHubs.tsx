@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import {
   MapPin,
@@ -35,6 +35,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../../lib/store';
 import { TownTaxiConfig, TownRoute, TownAttraction, TownFaq } from '../../types';
+import { CORE_TAXI_HUB_ORDER, DEFAULT_TOWNS_DATA, getDefaultTownsData } from '../destinations/townData';
 import { OptimizedImage } from '../../components/OptimizedImage';
 
 export const SOUTHERN_HUB_IMAGE_PRESETS = [
@@ -74,23 +75,50 @@ export const SOUTHERN_HUB_IMAGE_PRESETS = [
     town: 'Southern Coast',
     tag: 'Ocean Drive',
   },
+  {
+    label: 'Hiriketiya Horseshoe Surf Bay & Dikwella Coast',
+    url: '/assets/aistudio/Sunset_Beach_Road_Trip_with_Surfboard_19548307.webp',
+    town: 'Hiriketiya',
+    tag: 'Surf Bay Hub',
+  },
 ];
 
 export const AdminTaxiHubs: React.FC = () => {
-  const { taxiHubs, updateTaxiHub, resetTaxiHubs, uploadHubImage, formatFare } = useApp();
+  const { taxiHubs, updateTaxiHub, resetTaxiHubs, syncMissingTaxiHubs, uploadHubImage, formatFare } = useApp();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedHubKey, setSelectedHubKey] = useState<string | null>(null);
   const [editingHub, setEditingHub] = useState<TownTaxiConfig | null>(null);
   const [activeTab, setActiveTab] = useState<'general' | 'media' | 'about' | 'routes' | 'attractions' | 'faqs'>('general');
   const [saveSuccess, setSaveSuccess] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const [confirmingReset, setConfirmingReset] = useState(false);
+  const [isResetting, setIsResetting] = useState(false);
 
   // Dedicated Hub Image Management States
   const [viewMode, setViewMode] = useState<'grid' | 'media'>('grid');
   const [quickImageHubKey, setQuickImageHubKey] = useState<string | null>(null);
   const [uploadingHubKey, setUploadingHubKey] = useState<string | null>(null);
-  const [saveNotice, setSaveNotice] = useState<{ hubKey: string; message: string } | null>(null);
+  const [saveNotice, setSaveNotice] = useState<{ hubKey: string; message: string; isError?: boolean } | null>(null);
+
+  // Ensure any newly added built-in hubs (e.g. hiriketiya-taxi) are synced once to Firestore (default) taxi_hubs
+  const hasSyncedMissingRef = useRef(false);
+  useEffect(() => {
+    if (hasSyncedMissingRef.current) return;
+    hasSyncedMissingRef.current = true;
+    syncMissingTaxiHubs()
+      .then((synced) => {
+        if (synced.length > 0) {
+          setSaveNotice({
+            hubKey: synced[0],
+            message: `Synced ${synced.length} new Southern Coast hub (${synced.join(', ')}) to Firestore (default) taxi_hubs.`,
+          });
+          setTimeout(() => setSaveNotice(null), 4000);
+        }
+      })
+      .catch(() => {});
+  }, [syncMissingTaxiHubs]);
 
   const handleDirectImageUpload = async (hubKey: string, file: File) => {
     if (!file) return;
@@ -105,7 +133,8 @@ export const AdminTaxiHubs: React.FC = () => {
       }
     } catch (err: any) {
       console.error('Failed to upload hub image:', err);
-      alert('Failed to upload image. Please check file format.');
+      setSaveNotice({ hubKey, message: 'Failed to upload image. Please check file format or connection.', isError: true });
+      setTimeout(() => setSaveNotice(null), 4500);
     } finally {
       setUploadingHubKey(null);
     }
@@ -122,31 +151,50 @@ export const AdminTaxiHubs: React.FC = () => {
       }
     } catch (err) {
       console.error('Failed to apply preset image:', err);
+      setSaveNotice({ hubKey, message: 'Failed to save preset image to Firebase.', isError: true });
+      setTimeout(() => setSaveNotice(null), 4000);
     } finally {
       setUploadingHubKey(null);
     }
   };
 
-  const hubsList = Object.entries(taxiHubs || {}).map(([key, data]) => ({
-    key,
-    ...data,
-  }));
+  // Merge factory defaults with live Firestore hubs so all 7 hubs (including Hiriketiya) always display in deterministic order
+  const mergedHubsMap: Record<string, TownTaxiConfig> = {
+    ...DEFAULT_TOWNS_DATA,
+    ...(taxiHubs || {}),
+  };
+
+  const hubsList = Object.entries(mergedHubsMap)
+    .map(([key, data]) => ({
+      key,
+      ...data,
+    }))
+    .sort((a, b) => {
+      const aIdx = CORE_TAXI_HUB_ORDER.indexOf(a.key);
+      const bIdx = CORE_TAXI_HUB_ORDER.indexOf(b.key);
+      if (aIdx !== -1 && bIdx !== -1) return aIdx - bIdx;
+      if (aIdx !== -1) return -1;
+      if (bIdx !== -1) return 1;
+      return (a.townName || '').localeCompare(b.townName || '');
+    });
 
   const filteredHubs = hubsList.filter(
     (h) =>
       h.townName?.toLowerCase().includes(searchQuery.toLowerCase()) ||
       h.badge?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      h.tagline?.toLowerCase().includes(searchQuery.toLowerCase())
+      h.tagline?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      h.slug?.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
   const handleOpenEdit = (key: string) => {
-    const hub = taxiHubs[key];
+    const hub = mergedHubsMap[key];
     if (!hub) return;
     setSelectedHubKey(key);
     // Deep clone to avoid mutating state directly in form
     setEditingHub(JSON.parse(JSON.stringify(hub)));
     setActiveTab('general');
     setSaveSuccess(false);
+    setSaveError(null);
   };
 
   const handleSave = async (e: React.FormEvent) => {
@@ -154,23 +202,43 @@ export const AdminTaxiHubs: React.FC = () => {
     if (!selectedHubKey || !editingHub) return;
 
     setIsSaving(true);
+    setSaveError(null);
     try {
       await updateTaxiHub(selectedHubKey, editingHub);
       setSaveSuccess(true);
       setTimeout(() => setSaveSuccess(false), 3000);
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed to update hub:', err);
+      setSaveError(err?.message || 'Failed to save changes to Firestore. Please try again.');
     } finally {
       setIsSaving(false);
     }
   };
 
-  const handleResetDefaults = async () => {
-    if (window.confirm('Are you sure you want to restore all Southern Coast Taxi Hubs to default system values? This will overwrite manual rate and description edits.')) {
+  const handleConfirmResetDefaults = async () => {
+    setIsResetting(true);
+    try {
       await resetTaxiHubs();
-      if (selectedHubKey && taxiHubs[selectedHubKey]) {
-        setEditingHub(JSON.parse(JSON.stringify(taxiHubs[selectedHubKey])));
+      const freshDefaults = getDefaultTownsData();
+      if (selectedHubKey && freshDefaults[selectedHubKey]) {
+        setEditingHub(freshDefaults[selectedHubKey]);
       }
+      setConfirmingReset(false);
+      setSaveNotice({
+        hubKey: 'all',
+        message: 'All 7 Southern Coast Taxi Hubs (including Hiriketiya Taxi) restored to defaults & synced to Firestore!',
+      });
+      setTimeout(() => setSaveNotice(null), 4000);
+    } catch (err) {
+      console.error('Failed to reset hubs:', err);
+      setSaveNotice({
+        hubKey: 'all',
+        message: 'Failed to sync default hubs to Firestore. Please retry.',
+        isError: true,
+      });
+      setTimeout(() => setSaveNotice(null), 4000);
+    } finally {
+      setIsResetting(false);
     }
   };
 
@@ -297,7 +365,7 @@ export const AdminTaxiHubs: React.FC = () => {
             </h1>
           </div>
           <p className="text-xs text-slate-400 mt-1 max-w-2xl leading-relaxed">
-            Manage all town descriptions, page titles, hero headers, vehicle rates (Sedan, VIP Van, SUV), popular routes, and local FAQs for Ahangama, Mirissa, Unawatuna, Hikkaduwa, Bentota, and Weligama.
+            Manage all town descriptions, page titles, hero headers, vehicle rates (Sedan, VIP Van, SUV), popular routes, and local FAQs for Ahangama, Mirissa, Unawatuna, Hikkaduwa, Bentota, Weligama, and Hiriketiya.
           </p>
         </div>
 
@@ -312,7 +380,7 @@ export const AdminTaxiHubs: React.FC = () => {
           </Link>
           <button
             type="button"
-            onClick={handleResetDefaults}
+            onClick={() => setConfirmingReset((prev) => !prev)}
             className="px-3.5 py-2 rounded-xl bg-[#141416] hover:bg-[#1E1E22] text-slate-400 hover:text-amber-400 border border-[#27272A] text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
             title="Restore all default town configs"
           >
@@ -321,6 +389,36 @@ export const AdminTaxiHubs: React.FC = () => {
           </button>
         </div>
       </div>
+
+      {confirmingReset && (
+        <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-in fade-in">
+          <div className="flex items-start gap-2.5 text-xs text-amber-200">
+            <AlertCircle className="w-4 h-4 text-[#F5B91B] shrink-0 mt-0.5" />
+            <span>
+              Restore all 7 Southern Coast Taxi Hubs (including Hiriketiya Taxi) to default system values in Firestore <code className="font-mono text-[#F5B91B]">(default)/taxi_hubs</code>? Manual hub rate and text edits will be reset; site settings and fare rules remain untouched.
+            </span>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              disabled={isResetting}
+              onClick={() => setConfirmingReset(false)}
+              className="px-3 py-1.5 rounded-lg bg-[#141416] hover:bg-[#1F1F24] text-slate-300 border border-[#27272A] text-xs font-semibold cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={isResetting}
+              onClick={handleConfirmResetDefaults}
+              className="px-3.5 py-1.5 rounded-lg bg-[#F5B91B] hover:bg-[#E5A812] text-black text-xs font-extrabold flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+            >
+              {isResetting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RotateCcw className="w-3.5 h-3.5" />}
+              <span>{isResetting ? 'Restoring...' : 'Confirm Reset'}</span>
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* View Mode Toggle & Search Header */}
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
@@ -364,8 +462,18 @@ export const AdminTaxiHubs: React.FC = () => {
       </div>
 
       {saveNotice && (
-        <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center gap-2 text-xs text-emerald-400 font-semibold animate-in fade-in">
-          <CheckCircle2 className="w-4 h-4 shrink-0" />
+        <div
+          className={`p-3.5 rounded-xl flex items-center gap-2 text-xs font-semibold animate-in fade-in ${
+            saveNotice.isError
+              ? 'bg-red-500/10 border border-red-500/30 text-red-400'
+              : 'bg-emerald-500/10 border border-emerald-500/30 text-emerald-400'
+          }`}
+        >
+          {saveNotice.isError ? (
+            <AlertCircle className="w-4 h-4 shrink-0" />
+          ) : (
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
+          )}
           <span>{saveNotice.message}</span>
         </div>
       )}
@@ -652,6 +760,12 @@ export const AdminTaxiHubs: React.FC = () => {
               </div>
 
               <div className="flex items-center gap-2">
+                {saveError && (
+                  <span className="flex items-center gap-1 text-xs text-red-400 font-semibold px-2 py-1 rounded bg-red-500/10 border border-red-500/30">
+                    <AlertCircle className="w-3.5 h-3.5" />
+                    <span>{saveError}</span>
+                  </span>
+                )}
                 {saveSuccess && (
                   <span className="flex items-center gap-1 text-xs text-emerald-400 font-semibold px-2 py-1 rounded bg-emerald-500/10 border border-emerald-500/30">
                     <CheckCircle2 className="w-3.5 h-3.5" />
@@ -910,7 +1024,7 @@ export const AdminTaxiHubs: React.FC = () => {
                       <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
                         {SOUTHERN_HUB_IMAGE_PRESETS.map((preset) => (
                           <button
-                            key={preset.url}
+                            key={`${preset.town}-${preset.url}`}
                             type="button"
                             onClick={() => setEditingHub({ ...editingHub, heroImage: preset.url })}
                             className={`p-1.5 rounded-lg border text-left flex items-center gap-2 transition-colors cursor-pointer ${
@@ -1034,7 +1148,7 @@ export const AdminTaxiHubs: React.FC = () => {
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                       {SOUTHERN_HUB_IMAGE_PRESETS.map((preset) => (
                         <button
-                          key={preset.url}
+                          key={`${preset.town}-${preset.url}`}
                           type="button"
                           onClick={() => setEditingHub({ ...editingHub, heroImage: preset.url })}
                           className={`rounded-xl overflow-hidden border text-left transition-all cursor-pointer ${
@@ -1485,7 +1599,7 @@ export const AdminTaxiHubs: React.FC = () => {
       )}
 
       {/* QUICK HUB IMAGE UPDATE MODAL */}
-      {quickImageHubKey && taxiHubs[quickImageHubKey] && (
+      {quickImageHubKey && mergedHubsMap[quickImageHubKey] && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
           <div className="bg-[#141416] border border-[#27272A] rounded-2xl w-full max-w-xl flex flex-col shadow-2xl overflow-hidden my-auto animate-in fade-in zoom-in-95 duration-150">
             {/* Modal Header */}
@@ -1496,7 +1610,7 @@ export const AdminTaxiHubs: React.FC = () => {
                 </div>
                 <div>
                   <h2 className="text-base sm:text-lg font-bold text-white font-['Outfit']">
-                    Update Image: {taxiHubs[quickImageHubKey].townName} Taxi
+                    Update Image: {mergedHubsMap[quickImageHubKey].townName} Taxi
                   </h2>
                   <p className="text-[11px] text-slate-400 font-mono">
                     Saves to Firebase Firestore & updates website live
@@ -1521,15 +1635,15 @@ export const AdminTaxiHubs: React.FC = () => {
                 </label>
                 <div className="relative h-44 rounded-xl overflow-hidden bg-[#1A1A1E] border border-[#27272A] group">
                   <OptimizedImage
-                    src={taxiHubs[quickImageHubKey].heroImage}
+                    src={mergedHubsMap[quickImageHubKey].heroImage}
                     fallbackSrc="/assets/images/hero_galle_taxi_1793121940996.webp"
-                    alt={taxiHubs[quickImageHubKey].townName}
+                    alt={mergedHubsMap[quickImageHubKey].townName}
                     className="w-full h-full object-cover"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent pointer-events-none" />
                   <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between text-xs">
                     <span className="font-bold text-white font-['Outfit']">
-                      {taxiHubs[quickImageHubKey].townName} Taxi Hub
+                      {mergedHubsMap[quickImageHubKey].townName} Taxi Hub
                     </span>
                     <span className="text-[10px] px-2 py-0.5 rounded bg-black/60 text-[#F5B91B] font-mono border border-[#F5B91B]/30">
                       Live on Website
@@ -1577,7 +1691,7 @@ export const AdminTaxiHubs: React.FC = () => {
                 <div className="flex gap-2">
                   <input
                     type="text"
-                    defaultValue={taxiHubs[quickImageHubKey].heroImage}
+                    defaultValue={mergedHubsMap[quickImageHubKey].heroImage}
                     id="quick-image-url-input"
                     placeholder="https://... or /assets/..."
                     className="flex-1 px-3 py-2 rounded-xl bg-[#0B0B0D] border border-[#27272A] text-xs text-white focus:outline-none focus:border-[#F5B91B]"
@@ -1605,7 +1719,7 @@ export const AdminTaxiHubs: React.FC = () => {
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                   {SOUTHERN_HUB_IMAGE_PRESETS.map((preset) => (
                     <button
-                      key={preset.url}
+                      key={`${preset.town}-${preset.url}`}
                       type="button"
                       onClick={() => handleApplyPresetImage(quickImageHubKey, preset.url)}
                       className="group relative rounded-lg overflow-hidden border border-[#27272A] hover:border-[#F5B91B] transition-all text-left bg-[#0B0B0D] cursor-pointer"
