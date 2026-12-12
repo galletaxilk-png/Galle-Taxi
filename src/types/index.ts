@@ -193,6 +193,21 @@ export interface CurrencyConfig {
   isActive?: boolean;
 }
 
+export interface GoogleReview {
+  id: string;
+  reviewerName: string;
+  locationOrRoute?: string;
+  rating: number; // 1 to 5
+  comment: string;
+  avatarUrl?: string;
+  source: string; // default "Google"
+  featured: boolean;
+  published: boolean;
+  order: number;
+  createdAt: string; // ISO 8601
+  updatedAt?: string; // ISO 8601
+}
+
 export type {
   DayTourProduct,
   TourVehiclePrice,
@@ -206,5 +221,6 @@ export type {
   TownAttraction,
   TownFaq,
 } from '../pages/destinations/townData';
+
 
 

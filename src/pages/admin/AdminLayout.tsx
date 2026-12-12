@@ -21,6 +21,7 @@ import {
   Coins,
   Image as ImageIcon,
   Compass,
+  Star,
 } from 'lucide-react';
 import { useApp } from '../../lib/store';
 
@@ -42,6 +43,7 @@ export const AdminLayout: React.FC = () => {
     { label: 'Currencies', path: '/admin/currencies', icon: Coins },
     { label: 'Services', path: '/admin/services', icon: Briefcase },
     { label: 'Southern Coast Hubs', path: '/admin/taxi-hubs', icon: MapPin },
+    { label: 'Google Reviews', path: '/admin/reviews', icon: Star },
     { label: 'Service Areas', path: '/admin/service-areas', icon: MapPin },
     { label: 'Website Content', path: '/admin/content', icon: FileEdit },
     { label: 'Reports', path: '/admin/reports', icon: BarChart3 },

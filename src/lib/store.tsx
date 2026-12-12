@@ -17,6 +17,7 @@ import {
   AdminUser,
   CurrencyCode,
   CurrencyConfig,
+  GoogleReview,
 } from '../types';
 import { CURRENCIES, formatCurrency } from './fareEngine';
 import {
@@ -53,6 +54,10 @@ import {
   DEFAULT_TOWNS_DATA,
   getDefaultTownsData,
 } from '../pages/destinations/townData';
+import {
+  getDefaultGoogleReviews,
+  sortGoogleReviews,
+} from './googleReviewsData';
 
 export enum OperationType {
   CREATE = 'create',
@@ -181,6 +186,17 @@ interface AppContextType {
   syncMissingTaxiHubs: () => Promise<string[]>;
   uploadHubImage: (file: File, hubSlug?: string) => Promise<string>;
 
+  // Google Reviews CMS (Firestore "(default)" google_reviews collection)
+  googleReviews: GoogleReview[];
+  isGoogleReviewsDefaultFallback: boolean;
+  addGoogleReview: (
+    review: Omit<GoogleReview, 'id' | 'createdAt' | 'updatedAt'>
+  ) => Promise<GoogleReview>;
+  updateGoogleReview: (id: string, updates: Partial<GoogleReview>) => Promise<void>;
+  deleteGoogleReview: (id: string) => Promise<void>;
+  reorderGoogleReviews: (orderedIds: string[]) => Promise<void>;
+  seedDefaultGoogleReviews: () => Promise<number>;
+
   // Maintenance & Cloud Diagnostics
   refreshBookingsAndDrivers: () => Promise<void>;
   resetToSampleData: () => void;
@@ -203,6 +219,7 @@ const KEYS = {
   CURRENCIES_LIST: `${LS_PREFIX}currencies_list`,
   TOURS: `${LS_PREFIX}tours`,
   TAXI_HUBS: `${LS_PREFIX}taxi_hubs`,
+  GOOGLE_REVIEWS: `${LS_PREFIX}google_reviews`,
 };
 
 function loadStorage<T>(key: string, fallback: T): T {
@@ -503,6 +520,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
     return isFirebaseConfigured ? {} : defaults;
   });
+
+  // Google Reviews CMS (Customer testimonials synced from Firestore "(default)" google_reviews)
+  const [googleReviews, setGoogleReviews] = useState<GoogleReview[]>(() => {
+    const loaded = loadStorage<GoogleReview[] | null>(KEYS.GOOGLE_REVIEWS, null);
+    if (Array.isArray(loaded) && loaded.length > 0) {
+      return sortGoogleReviews(loaded);
+    }
+    return getDefaultGoogleReviews();
+  });
+  const [isGoogleReviewsDefaultFallback, setIsGoogleReviewsDefaultFallback] = useState<boolean>(true);
   
   // Multi-Currency & Configurable Exchange Rates
   const [currencies, setCurrencies] = useState<Record<string, CurrencyConfig>>(() => {
@@ -1155,6 +1182,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       else if (key === KEYS.CURRENCIES_LIST && typeof parsed === 'object') setCurrencies(parsed);
       else if (key === KEYS.SERVICES && Array.isArray(parsed)) setServices(parsed);
       else if (key === KEYS.AREAS && Array.isArray(parsed)) setServiceAreas(parsed);
+      else if (key === KEYS.GOOGLE_REVIEWS && Array.isArray(parsed)) {
+        setGoogleReviews(sortGoogleReviews(parsed));
+      }
     };
 
     const handleStorageChange = (e: StorageEvent) => {
@@ -1215,7 +1245,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     const attachListeners = async () => {
       try {
-        const { doc, collection, onSnapshot, setDoc, getDocFromServer, getDocsFromServer, getDoc, getDocs } = await import('firebase/firestore');
+        const { doc, collection, onSnapshot, setDoc, getDocFromServer, getDocsFromServer, getDoc, getDocs, query, limit } = await import('firebase/firestore');
 
         // 1. Real-time Fare Rules Sync (Server Bootstrap + Live Listener)
         const fareDocRef = doc(firestoreDb, 'fareRules', 'current');
@@ -1411,6 +1441,72 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           unsubs.push(unsubCurrencies);
         } catch (e) {
           console.warn('Error attaching currencies listener:', e);
+        }
+
+        // 5b. Real-time Google Reviews CMS Sync (Firestore "(default)" google_reviews collection)
+        const reviewsQuery = query(collection(firestoreDb, 'google_reviews'), limit(100));
+        const applyReviewsSnapshot = (snap: any) => {
+          if (!isMounted) return;
+          if (snap.empty) {
+            setIsGoogleReviewsDefaultFallback(true);
+            setGoogleReviews((prev) => (prev.length > 0 ? prev : getDefaultGoogleReviews()));
+            return;
+          }
+          const liveReviews: GoogleReview[] = [];
+          snap.forEach((d: any) => {
+            const raw = d.data() || {};
+            const createdVal =
+              raw.createdAt && typeof raw.createdAt?.toDate === 'function'
+                ? raw.createdAt.toDate().toISOString()
+                : typeof raw.createdAt === 'string'
+                ? raw.createdAt
+                : new Date().toISOString();
+            const updatedVal =
+              raw.updatedAt && typeof raw.updatedAt?.toDate === 'function'
+                ? raw.updatedAt.toDate().toISOString()
+                : typeof raw.updatedAt === 'string'
+                ? raw.updatedAt
+                : createdVal;
+            const parsedRating = Number(raw.rating);
+            liveReviews.push({
+              id: d.id,
+              reviewerName: typeof raw.reviewerName === 'string' ? raw.reviewerName : 'Verified Traveler',
+              locationOrRoute: typeof raw.locationOrRoute === 'string' ? raw.locationOrRoute : '',
+              rating: Number.isFinite(parsedRating) ? Math.min(5, Math.max(1, Math.round(parsedRating))) : 5,
+              comment: typeof raw.comment === 'string' ? raw.comment : '',
+              avatarUrl: typeof raw.avatarUrl === 'string' ? raw.avatarUrl : '',
+              source: typeof raw.source === 'string' && raw.source.trim() ? raw.source.trim() : 'Google',
+              featured: Boolean(raw.featured),
+              published: raw.published !== false,
+              order: typeof raw.order === 'number' && Number.isFinite(raw.order) ? raw.order : liveReviews.length + 1,
+              createdAt: createdVal,
+              updatedAt: updatedVal,
+            });
+          });
+          const sorted = sortGoogleReviews(liveReviews);
+          setIsGoogleReviewsDefaultFallback(false);
+          setGoogleReviews(sorted);
+          saveStorage(KEYS.GOOGLE_REVIEWS, sorted);
+        };
+
+        getDocsFromServer(reviewsQuery)
+          .catch(() => getDocs(reviewsQuery))
+          .then((snap) => snap && applyReviewsSnapshot(snap))
+          .catch((err) => {
+            console.warn('[Firestore GoogleReviews Bootstrap Warning]:', err);
+          });
+
+        try {
+          const unsubReviews = onSnapshot(
+            reviewsQuery,
+            (snap) => applyReviewsSnapshot(snap),
+            (err) => {
+              console.warn('[Firestore GoogleReviews Warning]:', err);
+            }
+          );
+          unsubs.push(unsubReviews);
+        } catch (e) {
+          console.warn('Error attaching googleReviews listener:', e);
         }
 
         // 6. Real-time Services Catalog Sync
@@ -3027,6 +3123,182 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     recordAudit('TAXI_HUBS_RESET', 'all', 'Reset all Southern Coast Taxi Hubs (including Hiriketiya) to default content');
   };
 
+  // Google Reviews CMS CRUD (Firestore "(default)" google_reviews collection)
+  const sanitizeGoogleReviewPayload = (review: GoogleReview): GoogleReview => ({
+    id: review.id,
+    reviewerName: review.reviewerName.trim().slice(0, 100),
+    locationOrRoute: (review.locationOrRoute || '').trim().slice(0, 150),
+    rating: Math.min(5, Math.max(1, Math.round(Number(review.rating) || 5))),
+    comment: review.comment.trim().slice(0, 2000),
+    avatarUrl: (review.avatarUrl || '').trim().slice(0, 1000),
+    source: (review.source || 'Google').trim().slice(0, 40) || 'Google',
+    featured: Boolean(review.featured),
+    published: review.published !== false,
+    order: typeof review.order === 'number' && Number.isFinite(review.order) ? review.order : 1,
+    createdAt: review.createdAt || new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  });
+
+  const addGoogleReview = async (
+    reviewInput: Omit<GoogleReview, 'id' | 'createdAt' | 'updatedAt'>
+  ): Promise<GoogleReview> => {
+    const nowIso = new Date().toISOString();
+    const id = `review-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const maxOrder = googleReviews.reduce((max, r) => Math.max(max, typeof r.order === 'number' ? r.order : 0), 0);
+    const newReview = sanitizeGoogleReviewPayload({
+      ...reviewInput,
+      id,
+      order: typeof reviewInput.order === 'number' && reviewInput.order > 0 ? reviewInput.order : maxOrder + 1,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    });
+
+    const firestoreDb = db;
+    if (isFirebaseConfigured && firestoreDb) {
+      const { doc, setDoc } = await import('firebase/firestore');
+      await setDoc(doc(firestoreDb, 'google_reviews', id), cleanFirestoreData(newReview));
+      console.info(`[Galle Taxi] Google Review "${newReview.reviewerName}" saved to Firestore (default)/google_reviews/${id}.`);
+    }
+
+    const baseList = isGoogleReviewsDefaultFallback && isFirebaseConfigured ? [] : googleReviews;
+    const nextReviews = sortGoogleReviews([...baseList.filter((r) => r.id !== id), newReview]);
+    setIsGoogleReviewsDefaultFallback(false);
+    setGoogleReviews(nextReviews);
+    saveStorage(KEYS.GOOGLE_REVIEWS, nextReviews);
+    broadcastLiveSync(KEYS.GOOGLE_REVIEWS, nextReviews);
+
+    recordAudit('GOOGLE_REVIEW_ADDED', id, `Added Google review by ${newReview.reviewerName} (${newReview.rating}★)`);
+    return newReview;
+  };
+
+  const updateGoogleReview = async (id: string, updates: Partial<GoogleReview>): Promise<void> => {
+    const existing = googleReviews.find((r) => r.id === id);
+    if (!existing) return;
+
+    const merged = sanitizeGoogleReviewPayload({
+      ...existing,
+      ...updates,
+      id,
+      createdAt: existing.createdAt,
+    });
+
+    const firestoreDb = db;
+    if (isFirebaseConfigured && firestoreDb) {
+      const { doc, setDoc } = await import('firebase/firestore');
+      await setDoc(doc(firestoreDb, 'google_reviews', id), cleanFirestoreData(merged), { merge: true });
+      console.info(`[Galle Taxi] Google Review "${merged.reviewerName}" updated in Firestore (default)/google_reviews/${id}.`);
+    }
+
+    const nextReviews = sortGoogleReviews(googleReviews.map((r) => (r.id === id ? merged : r)));
+    setIsGoogleReviewsDefaultFallback(false);
+    setGoogleReviews(nextReviews);
+    saveStorage(KEYS.GOOGLE_REVIEWS, nextReviews);
+    broadcastLiveSync(KEYS.GOOGLE_REVIEWS, nextReviews);
+
+    recordAudit('GOOGLE_REVIEW_UPDATED', id, `Updated Google review by ${merged.reviewerName}`);
+  };
+
+  const deleteGoogleReview = async (id: string): Promise<void> => {
+    const target = googleReviews.find((r) => r.id === id);
+
+    const firestoreDb = db;
+    if (isFirebaseConfigured && firestoreDb) {
+      const { doc, deleteDoc } = await import('firebase/firestore');
+      await deleteDoc(doc(firestoreDb, 'google_reviews', id));
+      console.info(`[Galle Taxi] Google Review "${id}" deleted from Firestore (default)/google_reviews/${id}.`);
+    }
+
+    const nextReviews = sortGoogleReviews(googleReviews.filter((r) => r.id !== id));
+    setGoogleReviews(nextReviews);
+    saveStorage(KEYS.GOOGLE_REVIEWS, nextReviews);
+    broadcastLiveSync(KEYS.GOOGLE_REVIEWS, nextReviews);
+
+    recordAudit('GOOGLE_REVIEW_DELETED', id, `Deleted Google review${target ? ` by ${target.reviewerName}` : ''}`);
+  };
+
+  const reorderGoogleReviews = async (orderedIds: string[]): Promise<void> => {
+    const byId = new Map(googleReviews.map((r) => [r.id, r]));
+    const updatedList: GoogleReview[] = [];
+    orderedIds.forEach((id, idx) => {
+      const item = byId.get(id);
+      if (item) {
+        updatedList.push(
+          sanitizeGoogleReviewPayload({
+            ...item,
+            order: idx + 1,
+          })
+        );
+      }
+    });
+    // Append any remaining items not in orderedIds
+    googleReviews.forEach((item) => {
+      if (!orderedIds.includes(item.id)) {
+        updatedList.push(
+          sanitizeGoogleReviewPayload({
+            ...item,
+            order: updatedList.length + 1,
+          })
+        );
+      }
+    });
+
+    const firestoreDb = db;
+    if (isFirebaseConfigured && firestoreDb) {
+      const { doc, setDoc } = await import('firebase/firestore');
+      await Promise.all(
+        updatedList.map((rev) =>
+          setDoc(doc(firestoreDb, 'google_reviews', rev.id), cleanFirestoreData(rev), { merge: true })
+        )
+      );
+    }
+
+    const sorted = sortGoogleReviews(updatedList);
+    setIsGoogleReviewsDefaultFallback(false);
+    setGoogleReviews(sorted);
+    saveStorage(KEYS.GOOGLE_REVIEWS, sorted);
+    broadcastLiveSync(KEYS.GOOGLE_REVIEWS, sorted);
+    recordAudit('GOOGLE_REVIEWS_REORDERED', 'all', 'Updated display order of Google reviews');
+  };
+
+  /**
+   * Explicit admin action: seeds initial real review entries into Firestore "(default)/google_reviews"
+   * ONLY for review IDs not already present, never overwriting existing admin edits.
+   */
+  const seedDefaultGoogleReviews = async (): Promise<number> => {
+    const defaults = getDefaultGoogleReviews();
+    const firestoreDb = db;
+    if (isFirebaseConfigured && firestoreDb) {
+      const { collection, doc, getDocs, setDoc } = await import('firebase/firestore');
+      const snap = await getDocs(collection(firestoreDb, 'google_reviews'));
+      const existingIds = new Set<string>();
+      snap.forEach((d) => existingIds.add(d.id));
+
+      const missing = defaults.filter((rev) => !existingIds.has(rev.id));
+      if (missing.length === 0) return 0;
+
+      await Promise.all(
+        missing.map((rev) =>
+          setDoc(doc(firestoreDb, 'google_reviews', rev.id), cleanFirestoreData(sanitizeGoogleReviewPayload(rev)), {
+            merge: true,
+          })
+        )
+      );
+      setIsGoogleReviewsDefaultFallback(false);
+      recordAudit('GOOGLE_REVIEWS_SEEDED', 'default', `Seeded ${missing.length} initial Google review(s) to Firestore`);
+      return missing.length;
+    }
+
+    const existingIds = new Set(googleReviews.map((r) => r.id));
+    const missing = defaults.filter((r) => !existingIds.has(r.id));
+    if (missing.length === 0) return 0;
+    const next = sortGoogleReviews([...googleReviews, ...missing]);
+    setIsGoogleReviewsDefaultFallback(false);
+    setGoogleReviews(next);
+    saveStorage(KEYS.GOOGLE_REVIEWS, next);
+    broadcastLiveSync(KEYS.GOOGLE_REVIEWS, next);
+    return missing.length;
+  };
+
   const saveWebConfig = async (config: FirebaseWebConfig) => {
     const ok = await saveFirebaseWebConfig(config);
     window.location.reload();
@@ -3099,6 +3371,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       resetTaxiHubs,
       syncMissingTaxiHubs,
       uploadHubImage,
+      googleReviews,
+      isGoogleReviewsDefaultFallback,
+      addGoogleReview,
+      updateGoogleReview,
+      deleteGoogleReview,
+      reorderGoogleReviews,
+      seedDefaultGoogleReviews,
       refreshBookingsAndDrivers,
       resetToSampleData,
     }),
@@ -3110,6 +3389,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       serviceAreas,
       tours,
       taxiHubs,
+      googleReviews,
+      isGoogleReviewsDefaultFallback,
       fareRules,
       siteSettings,
       auditLogs,

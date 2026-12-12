@@ -262,6 +262,25 @@
         "isActive": { "type": "boolean" }
       },
       "required": ["code", "name", "symbol", "rateFromLKR"]
+    },
+    "googleReview": {
+      "title": "GoogleReview",
+      "description": "Verified customer Google review displayed on the homepage and managed in the Admin Dashboard",
+      "type": "object",
+      "properties": {
+        "reviewerName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "locationOrRoute": { "type": "string", "maxLength": 150 },
+        "rating": { "type": "number" },
+        "comment": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "avatarUrl": { "type": "string", "maxLength": 1000 },
+        "source": { "type": "string", "maxLength": 40 },
+        "featured": { "type": "boolean" },
+        "published": { "type": "boolean" },
+        "order": { "type": "number" },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["reviewerName", "rating", "comment", "source", "featured", "published", "order"]
     }
   },
   "firestore": {
@@ -296,6 +315,10 @@
     "/currencies/{currencyId}": {
       "schema": "currency",
       "description": "Live multi-currency foreign exchange rates"
+    },
+    "/google_reviews/{reviewId}": {
+      "schema": "googleReview",
+      "description": "Customer Google reviews CMS collection synced to public testimonials"
     },
     "/auditLogs/{logId}": {
       "schema": "auditLog",

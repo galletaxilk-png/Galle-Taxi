@@ -21,6 +21,7 @@ import {
   ChevronRight,
   ArrowUpDown,
   Navigation,
+  ExternalLink,
 } from 'lucide-react';
 import { useApp } from '../lib/store';
 import { formatLKR, calculateAuthoritativeFare } from '../lib/fareEngine';
@@ -38,6 +39,8 @@ import { VehicleSelectionCarousel } from '../components/VehicleSelectionCarousel
 import { RouteDistanceResult } from '../lib/routeDistanceService';
 import { OptimizedImage } from '../components/OptimizedImage';
 import { PageSeo } from '../components/PageSeo';
+import { ReviewerAvatar } from '../components/ReviewerAvatar';
+import { GOOGLE_BUSINESS_REVIEWS_URL } from '../lib/googleReviewsData';
 
 export type ServiceTabType = 'AIRPORT DROP' | 'AIRPORT PICK UP' | 'TAXI RIDE' | 'TOURS';
 
@@ -95,9 +98,22 @@ export const Home: React.FC = () => {
     currency,
     formatFare,
     taxiHubs,
+    googleReviews,
     isFirebaseActive,
     isPublicDataLoaded,
   } = useApp();
+
+  const publishedGoogleReviews = useMemo(() => {
+    return [...(googleReviews || [])]
+      .filter((r) => r.published !== false && r.comment?.trim())
+      .sort((a, b) => {
+        if (a.featured !== b.featured) return a.featured ? -1 : 1;
+        const orderA = typeof a.order === 'number' ? a.order : 9999;
+        const orderB = typeof b.order === 'number' ? b.order : 9999;
+        if (orderA !== orderB) return orderA - orderB;
+        return (b.createdAt || '').localeCompare(a.createdAt || '');
+      });
+  }, [googleReviews]);
 
   // Active Category Tab
   const [activeTab, setActiveTab] = useState<ServiceTabType>('AIRPORT DROP');
@@ -1243,53 +1259,80 @@ export const Home: React.FC = () => {
           <h2 className="text-3xl sm:text-4xl font-extrabold text-white font-['Outfit']">
             Trusted by International & Local Travelers
           </h2>
+          <div className="pt-1 flex items-center justify-center">
+            <a
+              href={GOOGLE_BUSINESS_REVIEWS_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 text-xs font-medium text-slate-400 hover:text-[#F5B91B] transition-colors"
+            >
+              <span className="flex items-center gap-0.5 text-[#F5B91B]">
+                {[...Array(5)].map((_, i) => (
+                  <Star key={i} className="w-3.5 h-3.5 fill-[#F5B91B]" />
+                ))}
+              </span>
+              <span>View verified reviews on Google</span>
+              <ExternalLink className="w-3.5 h-3.5" />
+            </a>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-          <div className="bg-[#141416] border border-[#27272A] p-6 rounded-2xl space-y-4">
-            <div className="flex items-center gap-1 text-[#F5B91B]">
-              {[...Array(5)].map((_, i) => (
-                <Star key={i} className="w-4 h-4 fill-[#F5B91B]" />
-              ))}
-            </div>
-            <p className="text-xs text-slate-300 leading-relaxed italic">
-              "We booked our airport transfer from Colombo to Galle Fort with Galle Taxi. Dinesh our driver was waiting right outside customs with a sign. Smooth 2-hour ride on the highway in a spotless air-conditioned sedan. 10/10 service!"
-            </p>
-            <div className="pt-3 border-t border-[#1F1F23] flex items-center justify-between text-xs">
-              <span className="font-bold text-white">Oliver & Sophie Bennett</span>
-              <span className="text-slate-500">London, UK</span>
-            </div>
-          </div>
+          {publishedGoogleReviews.map((review) => {
+            const starCount = Math.min(5, Math.max(1, Math.round(Number(review.rating) || 5)));
+            return (
+              <div
+                key={review.id}
+                className="bg-[#141416] border border-[#27272A] hover:border-[#F5B91B]/40 p-6 rounded-2xl flex flex-col justify-between space-y-4 transition-colors"
+              >
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1 text-[#F5B91B]" aria-label={`${starCount} out of 5 stars`}>
+                      {[1, 2, 3, 4, 5].map((i) => (
+                        <Star
+                          key={i}
+                          className={`w-4 h-4 ${
+                            i <= starCount ? 'fill-[#F5B91B] text-[#F5B91B]' : 'text-slate-600'
+                          }`}
+                        />
+                      ))}
+                    </div>
+                    <a
+                      href={GOOGLE_BUSINESS_REVIEWS_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 hover:text-[#F5B91B] transition-colors inline-flex items-center gap-1"
+                    >
+                      <span>{review.source || 'Google'}</span>
+                      <ExternalLink className="w-2.5 h-2.5" />
+                    </a>
+                  </div>
 
-          <div className="bg-[#141416] border border-[#27272A] p-6 rounded-2xl space-y-4">
-            <div className="flex items-center gap-1 text-[#F5B91B]">
-              {[...Array(5)].map((_, i) => (
-                <Star key={i} className="w-4 h-4 fill-[#F5B91B]" />
-              ))}
-            </div>
-            <p className="text-xs text-slate-300 leading-relaxed italic">
-              "Traveling as a family of 6 with 8 bags and surfboards, we needed a reliable large van. The Toyota KDH VIP was immense and comfortable. Driver Lasantha drove so safely on the mountain roads to Ella. Highly recommended!"
-            </p>
-            <div className="pt-3 border-t border-[#1F1F23] flex items-center justify-between text-xs">
-              <span className="font-bold text-white">Lars Lindqvist</span>
-              <span className="text-slate-500">Stockholm, Sweden</span>
-            </div>
-          </div>
+                  <p className="text-xs text-slate-300 leading-relaxed italic">
+                    "{review.comment}"
+                  </p>
+                </div>
 
-          <div className="bg-[#141416] border border-[#27272A] p-6 rounded-2xl space-y-4">
-            <div className="flex items-center gap-1 text-[#F5B91B]">
-              {[...Array(5)].map((_, i) => (
-                <Star key={i} className="w-4 h-4 fill-[#F5B91B]" />
-              ))}
-            </div>
-            <p className="text-xs text-slate-300 leading-relaxed italic">
-              "Fastest booking response in Sri Lanka. I messaged them on WhatsApp for an urgent sunrise transfer from Unawatuna to Mirissa for whale watching. The car arrived 10 minutes early. Fair and honest pricing."
-            </p>
-            <div className="pt-3 border-t border-[#1F1F23] flex items-center justify-between text-xs">
-              <span className="font-bold text-white">Praveen Senanayake</span>
-              <span className="text-slate-500">Colombo, Sri Lanka</span>
-            </div>
-          </div>
+                <div className="pt-3 border-t border-[#1F1F23] flex items-center gap-3">
+                  <ReviewerAvatar
+                    name={review.reviewerName}
+                    avatarUrl={review.avatarUrl}
+                    size="sm"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="font-bold text-white text-xs truncate">
+                      {review.reviewerName}
+                    </div>
+                    {review.locationOrRoute && (
+                      <div className="text-[11px] text-slate-500 truncate mt-0.5">
+                        {review.locationOrRoute}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
         </div>
       </section>
 

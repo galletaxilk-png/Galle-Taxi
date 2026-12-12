@@ -106,6 +106,43 @@ service cloud.firestore {
       allow write: if isValidId(currencyId);
     }
 
+    function isValidGoogleReview(data) {
+      return data.keys().hasAll(['reviewerName', 'rating', 'comment', 'source', 'featured', 'published', 'order'])
+        && data.keys().hasOnly([
+          'id',
+          'reviewerName',
+          'locationOrRoute',
+          'rating',
+          'comment',
+          'avatarUrl',
+          'source',
+          'featured',
+          'published',
+          'order',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.reviewerName is string && data.reviewerName.size() >= 1 && data.reviewerName.size() <= 100
+        && data.rating is number && data.rating >= 1 && data.rating <= 5
+        && data.comment is string && data.comment.size() >= 1 && data.comment.size() <= 2000
+        && data.source is string && data.source.size() >= 1 && data.source.size() <= 40
+        && data.featured is bool
+        && data.published is bool
+        && data.order is number
+        && (!('id' in data) || data.id == null || (data.id is string && data.id.size() <= 128))
+        && (!('locationOrRoute' in data) || data.locationOrRoute == null || (data.locationOrRoute is string && data.locationOrRoute.size() <= 150))
+        && (!('avatarUrl' in data) || data.avatarUrl == null || (data.avatarUrl is string && data.avatarUrl.size() <= 1000))
+        && (!('createdAt' in data) || data.createdAt == null || (data.createdAt is string && data.createdAt.size() <= 64) || data.createdAt is timestamp)
+        && (!('updatedAt' in data) || data.updatedAt == null || (data.updatedAt is string && data.updatedAt.size() <= 64) || data.updatedAt is timestamp);
+    }
+
+    // Google Reviews CMS collection (public read, authenticated admin write)
+    match /google_reviews/{reviewId} {
+      allow read: if true;
+      allow create, update: if isAdmin() && isValidId(reviewId) && isValidGoogleReview(incoming());
+      allow delete: if isAdmin() && isValidId(reviewId);
+    }
+
     // Audit Logs
     match /auditLogs/{logId} {
       allow read: if isValidId(logId);

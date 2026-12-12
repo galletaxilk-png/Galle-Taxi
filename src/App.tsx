@@ -52,6 +52,7 @@ import { AdminContent } from './pages/admin/AdminContent';
 import { AdminReports } from './pages/admin/AdminReports';
 import { AdminSettings } from './pages/admin/AdminSettings';
 import { AdminAvailability } from './pages/admin/AdminAvailability';
+import { AdminGoogleReviews } from './pages/admin/AdminGoogleReviews';
 
 /**
  * ScrollToTop helper for route transitions
@@ -156,6 +157,7 @@ export default function App() {
               <Route path="currencies" element={<AdminCurrencies />} />
               <Route path="services" element={<AdminServices />} />
               <Route path="taxi-hubs" element={<AdminTaxiHubs />} />
+              <Route path="reviews" element={<AdminGoogleReviews />} />
               <Route path="service-areas" element={<AdminServiceAreas />} />
               <Route path="content" element={<AdminContent />} />
               <Route path="reports" element={<AdminReports />} />
