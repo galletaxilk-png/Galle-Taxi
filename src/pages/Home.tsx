@@ -22,6 +22,8 @@ import {
   ArrowUpDown,
   Navigation,
   ExternalLink,
+  Plus,
+  Minus,
 } from 'lucide-react';
 import { useApp } from '../lib/store';
 import { formatLKR, calculateAuthoritativeFare } from '../lib/fareEngine';
@@ -217,6 +219,8 @@ export const Home: React.FC = () => {
     return today.toISOString().split('T')[0];
   });
   const [quickTime, setQuickTime] = useState('14:00');
+  const [quickPassengers, setQuickPassengers] = useState(2);
+  const [quickLuggage, setQuickLuggage] = useState(2);
 
   const handleTabChange = (tabId: ServiceTabType) => {
     setActiveTab(tabId);
@@ -244,7 +248,9 @@ export const Home: React.FC = () => {
         quickDestination
       )}&vehicleId=${encodeURIComponent(quickVehicleId)}&date=${encodeURIComponent(quickDate)}&time=${encodeURIComponent(
         quickTime
-      )}&serviceType=${encodeURIComponent(activeTab)}`
+      )}&passengers=${encodeURIComponent(String(quickPassengers))}&luggage=${encodeURIComponent(
+        String(quickLuggage)
+      )}&serviceType=${encodeURIComponent(activeTab)}&step=2`
     );
   };
 
@@ -263,7 +269,7 @@ export const Home: React.FC = () => {
         areaServed={['Galle', 'Unawatuna', 'Ahangama', 'Weligama', 'Mirissa', 'Hikkaduwa', 'Bentota', 'Colombo Airport (CMB)']}
       />
       {/* 1. HERO SECTION */}
-      <section className="relative overflow-hidden pt-8 pb-20 lg:pt-16 lg:pb-28 border-b border-[#1F1F23]">
+      <section className="relative overflow-hidden pt-4 pb-6 sm:pt-8 sm:pb-20 lg:pt-16 lg:pb-28 border-b border-[#1F1F23]">
         {/* Cinematic Sunset Beach Road Trip Background */}
         <div className="absolute inset-0 z-0">
           <OptimizedImage
@@ -281,9 +287,9 @@ export const Home: React.FC = () => {
         <div className="absolute top-0 right-1/4 w-96 h-96 bg-[#F5B91B]/5 rounded-full blur-3xl pointer-events-none z-[1]" />
         
         <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="max-w-4xl space-y-6">
+          <div className="max-w-4xl space-y-2.5 sm:space-y-6">
             {/* Marquee Headline */}
-            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-white leading-[1.1] font-['Outfit']" style={{ textWrap: 'balance' }}>
+            <h1 className="text-2xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-white leading-[1.1] font-['Outfit']" style={{ textWrap: 'balance' }}>
               {!siteSettings.heroHeadline || siteSettings.heroHeadline === 'Your Journey, Our Priority' ? (
                 <>
                   Your Journey, <span className="text-[#F5B91B]">Our Priority</span>
@@ -294,18 +300,18 @@ export const Home: React.FC = () => {
             </h1>
 
             {/* Subtitle */}
-            <p className="text-lg sm:text-xl text-slate-300 max-w-3xl font-light leading-relaxed">
+            <p className="text-xs sm:text-xl text-slate-300 max-w-3xl font-light leading-snug sm:leading-relaxed line-clamp-2 sm:line-clamp-none">
               {siteSettings.heroSubtitle ||
                 'Safe, Comfortable & Reliable Taxi Services in Galle, Sri Lanka. From direct highway airport transfers to custom island tours with verified English-speaking chauffeurs.'}
             </p>
 
             {/* Prominent Southern Coast Taxi Hubs Quick-Access Strip */}
-            <div className="pt-2 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-[#F5B91B] uppercase tracking-wider shrink-0">
-                <MapPin className="w-3.5 h-3.5 text-[#F5B91B]" />
+            <div className="pt-0.5 sm:pt-2 flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-3">
+              <div className="flex items-center gap-1.5 text-[10px] sm:text-xs font-bold text-[#F5B91B] uppercase tracking-wider shrink-0">
+                <MapPin className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#F5B91B]" />
                 <span>Southern Hubs:</span>
               </div>
-              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+              <div className="flex flex-nowrap overflow-x-auto sm:overflow-visible sm:flex-wrap items-center gap-1.5 sm:gap-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden -mx-1 px-1 sm:mx-0 sm:px-0">
                 {(() => {
                   const CORE_HUB_ORDER = [
                     'ahangama-taxi',
@@ -350,10 +356,10 @@ export const Home: React.FC = () => {
                     <Link
                       key={hub.path}
                       to={hub.path}
-                      className="px-2.5 py-1 rounded-lg bg-[#141416]/90 hover:bg-[#F5B91B] text-slate-200 hover:text-black border border-[#27272A] hover:border-[#F5B91B] text-xs font-semibold transition-all flex items-center gap-1.5 backdrop-blur-md group shadow-sm"
+                      className="shrink-0 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg bg-[#141416]/90 hover:bg-[#F5B91B] text-slate-200 hover:text-black border border-[#27272A] hover:border-[#F5B91B] text-[10px] sm:text-xs font-semibold transition-all flex items-center gap-1 sm:gap-1.5 backdrop-blur-md group shadow-sm"
                     >
                       <span>{hub.name} Taxi</span>
-                      <span className="text-[9px] font-mono px-1 py-0.2 rounded bg-[#27272A] text-[#F5B91B] group-hover:bg-black/20 group-hover:text-black">
+                      <span className="hidden sm:inline text-[9px] font-mono px-1 py-0.2 rounded bg-[#27272A] text-[#F5B91B] group-hover:bg-black/20 group-hover:text-black">
                         {hub.tag}
                       </span>
                     </Link>
@@ -364,20 +370,20 @@ export const Home: React.FC = () => {
           </div>
 
           {/* SERVICE TABS: AIRPORT DROP | AIRPORT PICK UP | TAXI RIDE | TOURS */}
-          <div className="mt-8 pt-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
-              <div className="flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-[#F5B91B]" />
-                <span className="text-xs uppercase tracking-widest text-[#F5B91B] font-bold">
+          <div className="mt-3 pt-2 sm:mt-8 sm:pt-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 sm:gap-3 mb-2 sm:mb-4">
+              <div className="flex items-center gap-1.5 sm:gap-2">
+                <Sparkles className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#F5B91B]" />
+                <span className="text-[10px] sm:text-xs uppercase tracking-widest text-[#F5B91B] font-bold">
                   Select Ride Category
                 </span>
               </div>
-              <div className="text-xs text-slate-300/80 font-mono">
+              <div className="hidden sm:block text-xs text-slate-300/80 font-mono">
                 {SERVICE_TABS.find((t) => t.id === activeTab)?.badge} · Authoritative Upfront Pricing
               </div>
             </div>
 
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-2 sm:gap-3">
               {SERVICE_TABS.map((tab) => {
                 const isSelected = activeTab === tab.id;
                 const IconComponent =
@@ -394,25 +400,25 @@ export const Home: React.FC = () => {
                     key={tab.id}
                     type="button"
                     onClick={() => handleTabChange(tab.id)}
-                    className={`p-3.5 sm:p-4 rounded-xl border flex items-center gap-3 transition-all cursor-pointer text-left ${
+                    className={`p-2 sm:p-4 rounded-xl border flex items-center gap-2 sm:gap-3 transition-all cursor-pointer text-left ${
                       isSelected
-                        ? 'bg-[#F5B91B] text-black border-[#F5B91B] shadow-xl shadow-[#F5B91B]/20 scale-[1.02]'
+                        ? 'bg-[#F5B91B] text-black border-[#F5B91B]'
                         : 'bg-[#141416]/80 backdrop-blur-md hover:bg-[#1A1A1E] text-slate-200 hover:text-white border-[#27272A]/80 hover:border-[#F5B91B]/40'
                     }`}
                   >
                     <div
-                      className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 transition-colors ${
+                      className={`w-7 h-7 sm:w-9 sm:h-9 rounded-lg flex items-center justify-center shrink-0 transition-colors ${
                         isSelected ? 'bg-black text-[#F5B91B]' : 'bg-[#1F1F24] text-[#F5B91B]'
                       }`}
                     >
-                      <IconComponent className="w-5 h-5" />
+                      <IconComponent className="w-3.5 h-3.5 sm:w-5 sm:h-5" />
                     </div>
                     <div className="min-w-0">
-                      <div className="text-xs sm:text-sm font-extrabold uppercase tracking-wide truncate font-['Outfit']">
+                      <div className="text-[11px] sm:text-sm font-extrabold uppercase tracking-wide truncate font-['Outfit']">
                         {tab.label}
                       </div>
                       <div
-                        className={`text-[10px] truncate ${
+                        className={`text-[9px] sm:text-[10px] truncate ${
                           isSelected ? 'text-black/80 font-semibold' : 'text-slate-400'
                         }`}
                       >
@@ -453,7 +459,7 @@ export const Home: React.FC = () => {
                     onClick={() => handleTabChange(tab.id)}
                     className={`w-full sm:w-auto px-3.5 py-2.5 sm:py-1.5 rounded-xl text-xs font-bold uppercase tracking-wider text-center flex items-center justify-center transition-all cursor-pointer ${
                       isSelected
-                        ? 'bg-[#F5B91B] text-black border border-[#F5B91B] shadow-[0_0_20px_rgba(245,185,27,0.35)] font-extrabold'
+                        ? 'bg-[#F5B91B] text-black border border-[#F5B91B] font-extrabold'
                         : 'bg-[#141418]/80 hover:bg-[#1C1C22] text-slate-300 hover:text-white border border-white/25 hover:border-white/45 ring-1 ring-white/10 backdrop-blur-md shadow-[0_2px_8px_rgba(0,0,0,0.4),inset_0_1px_0_rgba(255,255,255,0.15)]'
                     }`}
                   >
@@ -468,9 +474,9 @@ export const Home: React.FC = () => {
           </div>
 
           {/* Route & Schedule Quick Controls */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 items-end mb-8 p-4 sm:p-5 rounded-2xl bg-[#0E0E12]/85 backdrop-blur-xl border border-white/25 ring-1 ring-white/10 shadow-[0_12px_36px_rgba(0,0,0,0.7),inset_0_1px_0_rgba(255,255,255,0.22)] hover:border-white/35 transition-all">
+          <div className="-mx-4 sm:-mx-8 lg:-mx-12 xl:-mx-16 px-4 sm:px-8 lg:px-12 xl:px-16 py-5 sm:py-6 grid grid-cols-2 md:grid-cols-2 lg:grid-cols-6 gap-4 items-end mb-8 rounded-none bg-[#0E0E12]/85 backdrop-blur-xl border-y border-white/15 shadow-[0_12px_36px_rgba(0,0,0,0.55)] transition-colors">
             {/* Pickup */}
-            <div className="space-y-1.5">
+            <div className="space-y-1.5 col-span-2 md:col-span-1 lg:col-span-2">
               <label className="text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center justify-between">
                 <span>Pickup Location</span>
                 <span className="text-[#FFC400] text-[10px] font-mono">Door-to-door</span>
@@ -486,7 +492,7 @@ export const Home: React.FC = () => {
             </div>
 
             {/* Destination */}
-            <div className="space-y-1.5">
+            <div className="space-y-1.5 col-span-2 md:col-span-1 lg:col-span-2">
               <label className="text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center justify-between">
                 <span>Destination</span>
                 <button
@@ -514,7 +520,7 @@ export const Home: React.FC = () => {
             </div>
 
             {/* Pickup Date & Time */}
-            <div className="space-y-1.5">
+            <div className="space-y-1.5 col-span-2 md:col-span-2 lg:col-span-2">
               <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-slate-300">
                 <label htmlFor="quick-pickup-date">Date</label>
                 <label htmlFor="quick-pickup-time">Time (24h)</label>
@@ -542,21 +548,91 @@ export const Home: React.FC = () => {
               </div>
             </div>
 
-            {/* Route Status Tag */}
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                Expressway & Rates
+            {/* Passengers Input & Stepper Buttons */}
+            <div className="space-y-1.5 col-span-1 lg:col-span-3">
+              <label
+                htmlFor="quick-passenger-count"
+                className="text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1.5"
+              >
+                <Users className="w-3.5 h-3.5 text-[#F5B91B]" />
+                <span>Passengers</span>
               </label>
-              <div className="h-[44px] px-3.5 rounded-xl bg-[#141418]/80 backdrop-blur-md border border-white/25 hover:border-white/40 flex items-center justify-between text-xs shadow-[0_2px_8px_rgba(0,0,0,0.4),inset_0_1px_0_rgba(255,255,255,0.15)] transition-all">
-                <span className="text-emerald-400 font-bold flex items-center gap-1.5 truncate">
-                  <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                  <span className="truncate">
-                    {routeInfo?.distanceKm ? `${routeInfo.distanceKm} km · Tolls Included` : 'Tolls Included'}
-                  </span>
-                </span>
-                <span className="font-mono text-[#FFC400] text-[11px] font-extrabold bg-[#FFC400]/10 px-2 py-0.5 rounded border border-[#FFC400]/30 shrink-0">
-                  {routeInfo?.isFixedRoute ? 'Fixed Pricing' : routeInfo?.distanceKm ? 'Distance Rate' : 'Fixed Pricing'}
-                </span>
+              <div className="flex items-center w-full min-h-[44px] bg-[#141418]/80 backdrop-blur-md border border-white/25 hover:border-white/40 focus-within:border-[#F5B91B] focus-within:ring-1 focus-within:ring-[#F5B91B]/40 rounded-xl shadow-[0_2px_8px_rgba(0,0,0,0.4),inset_0_1px_0_rgba(255,255,255,0.15)] transition-all overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => setQuickPassengers((prev) => Math.max(1, prev - 1))}
+                  disabled={quickPassengers <= 1}
+                  aria-label="Decrease passengers"
+                  className="w-10 sm:w-11 h-[44px] shrink-0 flex items-center justify-center text-slate-300 hover:text-[#F5B91B] hover:bg-white/5 active:bg-[#F5B91B]/15 disabled:opacity-35 disabled:pointer-events-none border-r border-white/10 transition-colors cursor-pointer"
+                >
+                  <Minus className="w-4 h-4" />
+                </button>
+                <input
+                  id="quick-passenger-count"
+                  type="number"
+                  min={1}
+                  max={20}
+                  value={quickPassengers}
+                  onChange={(e) => {
+                    const parsed = parseInt(e.target.value, 10);
+                    setQuickPassengers(Number.isNaN(parsed) ? 1 : Math.max(1, Math.min(20, parsed)));
+                  }}
+                  aria-label="Number of passengers"
+                  className="w-full min-w-0 h-[44px] px-1 py-2 bg-transparent text-center text-sm font-bold text-white focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => setQuickPassengers((prev) => Math.min(20, prev + 1))}
+                  disabled={quickPassengers >= 20}
+                  aria-label="Increase passengers"
+                  className="w-10 sm:w-11 h-[44px] shrink-0 flex items-center justify-center text-[#F5B91B] hover:bg-[#F5B91B]/15 active:bg-[#F5B91B]/25 disabled:opacity-35 disabled:pointer-events-none border-l border-white/10 transition-colors cursor-pointer"
+                >
+                  <Plus className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            {/* Luggage Input & Stepper Buttons */}
+            <div className="space-y-1.5 col-span-1 lg:col-span-3">
+              <label
+                htmlFor="quick-luggage-count"
+                className="text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1.5"
+              >
+                <Briefcase className="w-3.5 h-3.5 text-[#F5B91B]" />
+                <span>Luggage</span>
+              </label>
+              <div className="flex items-center w-full min-h-[44px] bg-[#141418]/80 backdrop-blur-md border border-white/25 hover:border-white/40 focus-within:border-[#F5B91B] focus-within:ring-1 focus-within:ring-[#F5B91B]/40 rounded-xl shadow-[0_2px_8px_rgba(0,0,0,0.4),inset_0_1px_0_rgba(255,255,255,0.15)] transition-all overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => setQuickLuggage((prev) => Math.max(0, prev - 1))}
+                  disabled={quickLuggage <= 0}
+                  aria-label="Decrease luggage"
+                  className="w-10 sm:w-11 h-[44px] shrink-0 flex items-center justify-center text-slate-300 hover:text-[#F5B91B] hover:bg-white/5 active:bg-[#F5B91B]/15 disabled:opacity-35 disabled:pointer-events-none border-r border-white/10 transition-colors cursor-pointer"
+                >
+                  <Minus className="w-4 h-4" />
+                </button>
+                <input
+                  id="quick-luggage-count"
+                  type="number"
+                  min={0}
+                  max={20}
+                  value={quickLuggage}
+                  onChange={(e) => {
+                    const parsed = parseInt(e.target.value, 10);
+                    setQuickLuggage(Number.isNaN(parsed) ? 0 : Math.max(0, Math.min(20, parsed)));
+                  }}
+                  aria-label="Number of luggage items"
+                  className="w-full min-w-0 h-[44px] px-1 py-2 bg-transparent text-center text-sm font-bold text-white focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => setQuickLuggage((prev) => Math.min(20, prev + 1))}
+                  disabled={quickLuggage >= 20}
+                  aria-label="Increase luggage"
+                  className="w-10 sm:w-11 h-[44px] shrink-0 flex items-center justify-center text-[#F5B91B] hover:bg-[#F5B91B]/15 active:bg-[#F5B91B]/25 disabled:opacity-35 disabled:pointer-events-none border-l border-white/10 transition-colors cursor-pointer"
+                >
+                  <Plus className="w-4 h-4" />
+                </button>
               </div>
             </div>
           </div>
@@ -568,16 +644,21 @@ export const Home: React.FC = () => {
             destinationLocation={quickDestination}
             pickupDate={quickDate}
             pickupTime={quickTime}
+            passengerCount={quickPassengers}
+            luggageCount={quickLuggage}
             selectedVehicleId={quickVehicleId}
             onSelectVehicle={setQuickVehicleId}
             onRouteCalculated={setRouteInfo}
-            onContinueBooking={() => {
+            onContinueBooking={(targetVehId) => {
+              const chosenVehicleId = targetVehId || quickVehicleId;
               navigate(
                 `/book?pickup=${encodeURIComponent(quickPickup)}&destination=${encodeURIComponent(
                   quickDestination
-                )}&vehicleId=${encodeURIComponent(quickVehicleId)}&date=${encodeURIComponent(
+                )}&vehicleId=${encodeURIComponent(chosenVehicleId)}&date=${encodeURIComponent(
                   quickDate
-                )}&time=${encodeURIComponent(quickTime)}&serviceType=${encodeURIComponent(activeTab)}`
+                )}&time=${encodeURIComponent(quickTime)}&passengers=${encodeURIComponent(
+                  String(quickPassengers)
+                )}&luggage=${encodeURIComponent(String(quickLuggage))}&serviceType=${encodeURIComponent(activeTab)}&step=2`
               );
             }}
             serviceType={activeTab}

@@ -92,8 +92,14 @@ export const BookTaxiPage: React.FC = () => {
       (publicVehicles.find((v) => v.isDefaultSelected) || publicVehicles[0] || vehicles[0])?.id ||
       'veh-sedan-std'
   );
-  const [passengerCount, setPassengerCount] = useState(2);
-  const [luggageCount, setLuggageCount] = useState(2);
+  const [passengerCount, setPassengerCount] = useState(() => {
+    const pParam = parseInt(searchParams.get('passengers') || '', 10);
+    return Number.isNaN(pParam) ? 2 : Math.max(1, Math.min(20, pParam));
+  });
+  const [luggageCount, setLuggageCount] = useState(() => {
+    const lParam = parseInt(searchParams.get('luggage') || '', 10);
+    return Number.isNaN(lParam) ? 2 : Math.max(0, Math.min(20, lParam));
+  });
   const [customerName, setCustomerName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
@@ -102,12 +108,59 @@ export const BookTaxiPage: React.FC = () => {
   const [nameboardText, setNameboardText] = useState(searchParams.get('nameboard') || '');
   const [specialInstructions, setSpecialInstructions] = useState('');
 
-  // UI state: 3-Step Booking Flow
-  const [currentStep, setCurrentStep] = useState<1 | 2 | 3>(1);
+  // UI state: 3-Step Booking Flow (supports direct jump to Step 2 when coming from homepage vehicle selection)
+  const [currentStep, setCurrentStep] = useState<1 | 2 | 3>(() => {
+    const stepParam = parseInt(searchParams.get('step') || '', 10);
+    if (stepParam === 2 && searchParams.get('pickup')?.trim() && searchParams.get('destination')?.trim()) {
+      return 2;
+    }
+    return 1;
+  });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
 
+  useEffect(() => {
+    const stepParam = parseInt(searchParams.get('step') || '', 10);
+    if (stepParam === 2 && searchParams.get('pickup')?.trim() && searchParams.get('destination')?.trim()) {
+      setCurrentStep(2);
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+  }, [searchParams]);
+
   const lastSyncedVParamRef = useRef<string | null>(null);
+  const step2VehicleSliderRef = useRef<HTMLDivElement>(null);
+  const hasScrolledStep2Ref = useRef<boolean>(false);
+
+  // Automatically bring the selected vehicle into view on Step 2 horizontal mobile slider
+  useEffect(() => {
+    if (currentStep !== 2) {
+      hasScrolledStep2Ref.current = false;
+      return;
+    }
+    if (!vehicleId || publicVehicles.length === 0) return;
+
+    const targetIdx = publicVehicles.findIndex((v) => v.id === vehicleId);
+    if (targetIdx < 0) return;
+
+    const frameId = window.requestAnimationFrame(() => {
+      const slider = step2VehicleSliderRef.current;
+      if (!slider) return;
+      if (slider.scrollWidth <= slider.clientWidth + 4) return;
+
+      const firstCard = slider.children[0] as HTMLElement | undefined;
+      const targetCard = slider.children[targetIdx] as HTMLElement | undefined;
+      if (!firstCard || !targetCard) return;
+
+      const targetLeft = Math.max(0, targetCard.offsetLeft - firstCard.offsetLeft);
+      slider.scrollTo({
+        left: targetLeft,
+        behavior: hasScrolledStep2Ref.current ? 'smooth' : 'auto',
+      });
+      hasScrolledStep2Ref.current = true;
+    });
+
+    return () => window.cancelAnimationFrame(frameId);
+  }, [currentStep, vehicleId, publicVehicles]);
 
   // Synchronize vehicle from URL query param once per param change, or fallback if current ID is unavailable
   useEffect(() => {
@@ -250,7 +303,7 @@ export const BookTaxiPage: React.FC = () => {
     // Vehicle & Passenger validation
     if (selectedVehicle && passengerCount > selectedVehicle.passengers) {
       setValidationError(
-        `Selected vehicle (${selectedVehicle.name}) accommodates up to ${selectedVehicle.passengers} passengers. Please choose a larger vehicle like a VIP Passenger Van.`
+        `Selected vehicle (${selectedVehicle.name}) accommodates up to ${selectedVehicle.passengers} passengers. Please choose a larger vehicle.`
       );
       return false;
     }
@@ -503,19 +556,6 @@ export const BookTaxiPage: React.FC = () => {
           </button>
         </div>
 
-        {/* Header Breadcrumb & Title */}
-        <div className="text-center space-y-2">
-          <div className="text-xs uppercase tracking-widest text-[#F5B91B] font-bold">
-            Guaranteed Confirmation · 24/7 Chauffeur Dispatch
-          </div>
-          <h1 className="text-3xl sm:text-5xl font-extrabold text-white font-['Outfit']">
-            Book Your Ride with <span className="text-[#F5B91B]">Galle Taxi</span>
-          </h1>
-          <p className="text-slate-400 text-sm max-w-2xl mx-auto">
-            Fixed rates, no hidden fees. Complete the details below and receive immediate booking confirmation.
-          </p>
-        </div>
-
         {validationError && (
           <div className="p-4 bg-red-950/80 border border-red-800 rounded-xl flex items-center gap-3 text-red-200 text-sm">
             <AlertCircle className="w-5 h-5 text-red-400 shrink-0" />
@@ -523,10 +563,10 @@ export const BookTaxiPage: React.FC = () => {
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className={currentStep === 3 ? "grid grid-cols-1 lg:grid-cols-12 gap-8 items-start w-full" : "w-full"}>
+        <form onSubmit={handleSubmit} className={currentStep === 3 ? "w-full space-y-6" : "w-full"}>
           
-          {/* Main Form Fields: 7 cols on Step 3, full width across viewport on Step 1 & 2 */}
-          <div className={`${currentStep === 3 ? 'lg:col-span-7 space-y-6' : 'w-full space-y-8'}`}>
+          {/* Main Form Fields: full width across viewport on all steps */}
+          <div className={`${currentStep === 3 ? 'w-full space-y-6' : 'w-full space-y-8'}`}>
             {currentStep === 1 ? (
               <>
                 {/* Service Category Tabs: AIRPORT DROP | AIRPORT PICK UP | TAXI RIDE | TOURS */}
@@ -1060,12 +1100,15 @@ export const BookTaxiPage: React.FC = () => {
                 </span>
               </div>
 
-              <div className="flex sm:grid overflow-x-auto sm:overflow-x-visible pb-2 sm:pb-0 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 snap-x snap-mandatory [-webkit-overflow-scrolling:touch] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden -mx-1 px-1 sm:mx-0 sm:px-0">
+              <div
+                ref={step2VehicleSliderRef}
+                className="flex sm:grid overflow-x-auto sm:overflow-x-visible pt-3.5 pb-2 sm:pb-0 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 snap-x snap-mandatory [-webkit-overflow-scrolling:touch] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden -mx-1 px-1 sm:mx-0 sm:px-0"
+              >
                 {publicVehicles.length === 0 && isFirebaseActive && !isPublicDataLoaded ? (
                   Array.from({ length: 6 }).map((_, sIdx) => (
                     <div
                       key={`step2-veh-skeleton-${sIdx}`}
-                      className="shrink-0 w-[270px] sm:w-auto snap-start rounded-2xl p-4 border border-white/20 bg-[#121216]/80 animate-pulse space-y-3"
+                      className="shrink-0 w-[270px] sm:w-auto snap-start rounded-2xl p-4 border border-white/20 bg-[#121216]/80 space-y-3"
                     >
                       <div className="h-24 w-full rounded-xl bg-[#1A1A22]" />
                       <div className="h-4 w-2/3 rounded bg-[#1F1F28]" />
@@ -1082,12 +1125,18 @@ export const BookTaxiPage: React.FC = () => {
                     <div
                       key={v.id}
                       onClick={() => setVehicleId(v.id)}
-                      className={`shrink-0 w-[270px] sm:w-auto snap-start cursor-pointer rounded-2xl p-4 border transition-all text-left flex flex-col justify-between backdrop-blur-xl ${
+                      className={`relative shrink-0 w-[270px] sm:w-auto snap-start cursor-pointer rounded-2xl p-4 border transition-colors duration-150 text-left flex flex-col justify-between ${
                         isSelected
-                          ? 'bg-[#16161D]/90 border border-white/45 ring-2 ring-[#F5B91B]/70 shadow-[0_14px_40px_rgba(0,0,0,0.75),inset_0_1px_0_rgba(255,255,255,0.3)] scale-[1.01]'
-                          : 'bg-[#121216]/80 hover:bg-[#181820]/85 border border-white/25 hover:border-white/45 ring-1 ring-white/10 shadow-[0_10px_32px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.2)] hover:shadow-[0_14px_40px_rgba(0,0,0,0.75),inset_0_1px_0_rgba(255,255,255,0.3)]'
+                          ? 'bg-white/[0.08] border-[#FFC400] ring-1 ring-[#FFC400] shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]'
+                          : 'bg-white/[0.05] hover:bg-white/[0.08] border-white/20 hover:border-white/35 shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]'
                       }`}
                     >
+                      {isSelected && (
+                        <div className="absolute -top-2.5 left-1/2 -translate-x-1/2 px-2.5 py-0.5 bg-[#FFC400] text-black font-extrabold text-[9.5px] uppercase tracking-wider rounded-full flex items-center gap-1 z-10 font-mono whitespace-nowrap">
+                          <CheckCircle2 className="w-3 h-3" />
+                          <span>Selected Vehicle</span>
+                        </div>
+                      )}
                       <div>
                         <div className="h-24 w-full rounded-xl bg-[#0D0D10]/80 border border-white/10 flex items-center justify-center p-2 mb-3 overflow-hidden">
                           <OptimizedImage
@@ -1282,6 +1331,27 @@ export const BookTaxiPage: React.FC = () => {
                   </p>
                 </div>
 
+                {activeTab === 'AIRPORT PICK UP' && (
+                  <div className="space-y-1.5 sm:col-span-2">
+                    <div className="flex items-center justify-between">
+                      <label htmlFor="book-step2-flight-number" className="text-xs font-semibold text-slate-300 flex items-center gap-1.5">
+                        <Plane className="w-3.5 h-3.5 text-[#F5B91B]" />
+                        <span>Arrival Flight Number <span className="text-red-400">*</span></span>
+                      </label>
+                      <span className="text-[10px] text-[#F5B91B] font-mono font-bold">Live Flight Tracking</span>
+                    </div>
+                    <input
+                      id="book-step2-flight-number"
+                      type="text"
+                      value={flightNumber}
+                      onChange={(e) => setFlightNumber(e.target.value.toUpperCase())}
+                      placeholder="e.g. UL 504, EK 652, QR 668"
+                      required
+                      className="w-full min-h-[44px] px-3.5 py-2.5 bg-[#141418]/80 backdrop-blur-md border border-white/25 hover:border-white/40 rounded-xl text-sm font-mono uppercase text-white placeholder-slate-500 focus:outline-none focus:border-[#F5B91B] focus:ring-1 focus:ring-[#F5B91B]/40 shadow-[0_2px_8px_rgba(0,0,0,0.4),inset_0_1px_0_rgba(255,255,255,0.15)] transition-all"
+                    />
+                  </div>
+                )}
+
                 <div className="space-y-1.5 sm:col-span-2">
                   <label className="text-xs font-semibold text-slate-300">
                     Flight Number / Special Instructions
@@ -1343,23 +1413,11 @@ export const BookTaxiPage: React.FC = () => {
             <div className="flex flex-col sm:flex-row items-center gap-3 pt-3 border-t border-[#27272A]">
               <button
                 type="button"
-                onClick={() => {
-                  setCurrentStep(1);
-                  window.scrollTo({ top: 100, behavior: 'smooth' });
-                }}
-                className="w-full sm:w-auto px-5 py-2.5 rounded-xl border border-[#27272A] hover:border-slate-500 bg-[#0B0B0D] hover:bg-[#1A1A1E] text-slate-200 font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition-all cursor-pointer"
-              >
-                <ArrowLeft className="w-3.5 h-3.5" />
-                <span>Back: Step 1 (Ride Details)</span>
-              </button>
-
-              <button
-                type="button"
                 onClick={handleNextFromStep2}
-                className="w-full sm:flex-1 py-2.5 sm:py-3 px-5 rounded-xl font-bold text-xs sm:text-sm tracking-wide text-black bg-[#F5B91B] hover:bg-[#E5A812] transition-all shadow-md shadow-[#F5B91B]/20 flex items-center justify-center gap-1.5 hover:scale-[1.01] active:scale-[0.99] cursor-pointer"
+                className="w-full py-2.5 sm:py-3 px-5 rounded-xl font-bold text-xs sm:text-sm tracking-wide text-black bg-[#F5B91B] hover:bg-[#E5A812] transition-all shadow-md shadow-[#F5B91B]/20 flex items-center justify-center gap-1.5 hover:scale-[1.01] active:scale-[0.99] cursor-pointer"
               >
                 <span>Next: Trip & Fare Summary (Step 3)</span>
-                <ArrowRight className="w-4 h-4" />
+                <ArrowRight className="w-4 h-4 text-red-600 animate-arrow-glide" />
               </button>
             </div>
           </>
@@ -1379,7 +1437,7 @@ export const BookTaxiPage: React.FC = () => {
             </div>
 
             {/* Service & Route Card */}
-            <div className="p-4 sm:p-5 rounded-2xl bg-[#141418]/80 backdrop-blur-xl border border-white/25 hover:border-white/40 ring-1 ring-white/10 shadow-[0_10px_32px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.2)] space-y-3.5 transition-all">
+            <div className="-mx-4 sm:-mx-6 lg:-mx-8 xl:-mx-10 px-4 sm:px-6 lg:px-8 xl:px-10 py-4 sm:py-5 rounded-none bg-[#141418]/80 backdrop-blur-xl border-y border-white/15 space-y-3.5 transition-all">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold uppercase tracking-wider text-[#F5B91B]">Service Category</span>
                 <span className="px-2.5 py-0.5 rounded text-xs font-semibold bg-[#F5B91B]/10 text-[#F5B91B] border border-[#F5B91B]/30 font-mono">
@@ -1442,8 +1500,8 @@ export const BookTaxiPage: React.FC = () => {
             </div>
 
             {/* Vehicle & Passenger Card */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="p-4 rounded-2xl bg-[#141418]/80 backdrop-blur-xl border border-white/25 hover:border-white/40 ring-1 ring-white/10 shadow-[0_10px_32px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.2)] space-y-2 transition-all">
+            <div className="-mx-4 sm:-mx-6 lg:-mx-8 xl:-mx-10 grid grid-cols-1 sm:grid-cols-2 gap-0 border-y border-white/15 divide-y sm:divide-y-0 sm:divide-x divide-white/15 bg-[#141418]/80 backdrop-blur-xl">
+              <div className="px-4 sm:px-6 lg:px-8 xl:px-10 py-4 sm:py-5 rounded-none space-y-2 transition-all">
                 <span className="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
                   <Car className="w-3.5 h-3.5 text-[#F5B91B]" />
                   <span>Selected Vehicle</span>
@@ -1474,7 +1532,7 @@ export const BookTaxiPage: React.FC = () => {
                 </div>
               </div>
 
-              <div className="p-4 rounded-2xl bg-[#141418]/80 backdrop-blur-xl border border-white/25 hover:border-white/40 ring-1 ring-white/10 shadow-[0_10px_32px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.2)] space-y-2 transition-all">
+              <div className="px-4 sm:px-6 lg:px-8 xl:px-10 py-4 sm:py-5 rounded-none space-y-2 transition-all">
                 <span className="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
                   <Users className="w-3.5 h-3.5 text-[#F5B91B]" />
                   <span>Passenger Information</span>
@@ -1494,40 +1552,14 @@ export const BookTaxiPage: React.FC = () => {
               </div>
             )}
 
-            {/* Action Buttons: Return to Edit Steps */}
-            <div className="flex flex-col sm:flex-row items-center gap-3 pt-3 border-t border-[#27272A]">
-              <button
-                type="button"
-                onClick={() => {
-                  setCurrentStep(2);
-                  window.scrollTo({ top: 100, behavior: 'smooth' });
-                }}
-                className="w-full sm:w-1/2 px-4 py-3 rounded-xl border border-white/25 hover:border-white/45 ring-1 ring-white/10 bg-[#141418]/80 hover:bg-[#1c1c22] backdrop-blur-md shadow-[0_4px_16px_rgba(0,0,0,0.4),inset_0_1px_0_rgba(255,255,255,0.18)] text-slate-200 hover:text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all cursor-pointer"
-              >
-                <ArrowLeft className="w-4 h-4" />
-                <span>Back: Step 2 (Vehicle & Pax)</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setCurrentStep(1);
-                  window.scrollTo({ top: 100, behavior: 'smooth' });
-                }}
-                className="w-full sm:w-1/2 px-4 py-3 rounded-xl border border-white/25 hover:border-white/45 ring-1 ring-white/10 bg-[#141418]/80 hover:bg-[#1c1c22] backdrop-blur-md shadow-[0_4px_16px_rgba(0,0,0,0.4),inset_0_1px_0_rgba(255,255,255,0.18)] text-slate-200 hover:text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all cursor-pointer"
-              >
-                <ArrowLeft className="w-4 h-4" />
-                <span>Back: Step 1 (Ride Details)</span>
-              </button>
-            </div>
           </div>
         )}
       </div>
 
-      {/* Step 3: Trip & Fare Summary Live Authoritative Card (Right Column) */}
+      {/* Step 3: Trip & Fare Summary Live Authoritative Card */}
       {currentStep === 3 && (
-        <div className="lg:col-span-5 space-y-6">
-            <div className="bg-[#141418]/85 backdrop-blur-xl border border-white/25 hover:border-white/40 ring-1 ring-white/10 rounded-2xl p-4 sm:p-6 space-y-4 sm:space-y-6 shadow-[0_14px_40px_rgba(0,0,0,0.7),inset_0_1px_0_rgba(255,255,255,0.22)] sticky top-28 transition-all">
+        <div className="w-full space-y-6">
+            <div className="-mx-4 sm:-mx-6 lg:-mx-8 xl:-mx-10 px-4 sm:px-6 lg:px-8 xl:px-10 py-5 sm:py-6 rounded-none bg-[#141418]/85 backdrop-blur-xl border-y border-white/15 space-y-4 sm:space-y-6 transition-all">
               <div className="flex items-center justify-between pb-3 sm:pb-4 border-b border-[#27272A]">
                 <div>
                   <h3 className="font-bold text-white text-sm sm:text-base font-['Outfit']">Trip Final Price</h3>
@@ -1569,11 +1601,11 @@ export const BookTaxiPage: React.FC = () => {
               <div className="space-y-2.5 text-xs">
                 <div className="flex justify-between items-start py-1.5 border-b border-[#1F1F23] gap-2">
                   <span className="text-slate-400 shrink-0">Pickup:</span>
-                  <span className="text-white font-medium text-right break-words max-w-[65%] sm:max-w-[220px]">{pickup || 'Not specified'}</span>
+                  <span className="text-white font-medium text-right break-words max-w-[65%]">{pickup || 'Not specified'}</span>
                 </div>
                 <div className="flex justify-between items-start py-1.5 border-b border-[#1F1F23] gap-2">
                   <span className="text-slate-400 shrink-0">Destination:</span>
-                  <span className="text-white font-medium text-right break-words max-w-[65%] sm:max-w-[220px]">{destination || 'Not specified'}</span>
+                  <span className="text-white font-medium text-right break-words max-w-[65%]">{destination || 'Not specified'}</span>
                 </div>
                 <div className="flex justify-between items-center py-1.5 border-b border-[#1F1F23] gap-2">
                   <span className="text-slate-400 shrink-0">
@@ -1593,14 +1625,14 @@ export const BookTaxiPage: React.FC = () => {
                 {activeTab === 'AIRPORT PICK UP' && airportGreeting && (
                   <div className="flex justify-between items-start py-1.5 border-b border-[#1F1F23] gap-2">
                     <span className="text-slate-400 shrink-0">Greeting Board:</span>
-                    <span className="text-emerald-400 font-semibold break-words max-w-[65%] sm:max-w-[200px] text-right">
+                    <span className="text-emerald-400 font-semibold break-words max-w-[65%] text-right">
                       "{nameboardText.trim() || customerName.trim() || 'Passenger Name'}"
                     </span>
                   </div>
                 )}
                 <div className="flex justify-between items-start py-1.5 border-b border-[#1F1F23] gap-2">
                   <span className="text-slate-400 shrink-0">Confirmation Email:</span>
-                  <span className="text-emerald-400 font-mono text-[11px] sm:text-xs font-semibold break-all max-w-[65%] sm:max-w-[220px] text-right flex items-center justify-end gap-1">
+                  <span className="text-emerald-400 font-mono text-[11px] sm:text-xs font-semibold break-all max-w-[65%] text-right flex items-center justify-end gap-1">
                     <Mail className="w-3 h-3 shrink-0" />
                     <span>{email.trim() || 'Required in Step 2'}</span>
                   </span>
@@ -1680,26 +1712,6 @@ export const BookTaxiPage: React.FC = () => {
 
               {/* Step Action in Targeted Card: Confirm Booking & Send Email */}
               <div className="pt-3 border-t border-[#27272A] space-y-3">
-                {/* Auto Email Badge Banner */}
-                <div className="p-2.5 sm:p-3 rounded-xl bg-emerald-950/60 border border-emerald-500/30 text-left space-y-1.5 shadow-inner">
-                  <div className="flex flex-wrap items-center justify-between gap-1.5">
-                    <span className="text-xs font-bold text-emerald-400 flex items-center gap-1.5">
-                      <Mail className="w-3.5 h-3.5 shrink-0" />
-                      <span>Instant Automated Confirmation Email</span>
-                    </span>
-                    <span className="text-[10px] bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full border border-emerald-500/30 font-semibold uppercase tracking-wider shrink-0">
-                      Auto-Send Active
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-slate-300 leading-snug">
-                    Upon clicking confirm, the official chauffeur voucher with your reservation details will be automatically sent to:
-                  </p>
-                  <div className="font-mono text-xs text-white font-bold bg-[#0B0B0D] px-2.5 py-1.5 rounded-lg border border-[#27272A] flex items-center justify-between gap-2">
-                    <span className="truncate min-w-0 text-slate-100">{email.trim() || 'Passenger Email'}</span>
-                    <span className="text-[10px] text-emerald-400 font-normal shrink-0">Inbox Voucher</span>
-                  </div>
-                </div>
-
                 <button
                   type="submit"
                   disabled={isSubmitting}
